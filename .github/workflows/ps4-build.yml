@@ -20,7 +20,7 @@ jobs:
           set -euxo pipefail
           g++ -std=c++11 -O2 game/main.cpp $(sdl2-config --cflags --libs) -o /tmp/salsicha-test
           /tmp/salsicha-test --self-test
-          SDL_VIDEODRIVER=dummy /tmp/salsicha-test --smoke
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy /tmp/salsicha-test --smoke
       - name: Instalar OpenOrbis
         run: |
           set -euxo pipefail
@@ -53,7 +53,7 @@ jobs:
           find "$project" -maxdepth 1 -type f -name "*.cpp" -delete
           find "$project" -maxdepth 1 -type f -name "*.c" -delete
           cp "$GITHUB_WORKSPACE/game/main.cpp" "$project/main.cpp"
-          cp "$GITHUB_WORKSPACE/game/v006_backgrounds.h" "$GITHUB_WORKSPACE/game/v006_actors.h" "$project/"
+          cp "$GITHUB_WORKSPACE"/game/v0*.h "$project/"
           make OBJS="$project/x64/Debug/main.o"
           mkdir -p "$GITHUB_WORKSPACE/output"
           find . -type f -iname '*.pkg' -exec cp {} "$GITHUB_WORKSPACE/output/" \;

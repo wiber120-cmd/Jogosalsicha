@@ -1212,7 +1212,8 @@ static bool render(SDL_Renderer*r,const State&g){
  decodeHero(chars[0],front_palette,front_pixels);decodeHero(chars[1],side_palette,side_pixels);decodeHero(chars[2],back_palette,back_pixels);
  for(int i=0;i<8;i++)decodeImg(performers[i],*npcImages[i]);for(int i=0;i<6;i++)decodeImg(beasts[i],*animalImages[i]);
  co=std::cos(g.yaw);si=std::sin(g.yaw);focusX=g.camera;eye={g.camera+si*570,290,g.cameraZ+co*570};meshCount=pixelsCount=0;
- for(int y=0;y<RH;y++){unsigned c=mix(0x24264F,0xD395AA,clampf(y/float(RH)*1.6f,0,1));for(int x=0;x<RW;x++){frame[y*RW+x]=0xff000000u|c;depth[y*RW+x]=0;}}
+ std::memset(depth,0,size_t(RW)*RH*sizeof(depth[0]));
+ for(int y=0;y<RH;y++){unsigned c=0xff000000u|mix(0x24264F,0xD395AA,clampf(y/float(RH)*1.6f,0,1));unsigned* row=frame+y*RW;for(int x=0;x<RW;x++)row[x]=c;}
  for(int i=0;i<100;i++){int x=(i*199+83)%RW,y=(i*67+17)%125;frame[y*RW+x]=0xffeed9c4;}
  skyline();ground(g);
  for(int j=-3;j<=3;j++){float x=j*450.f;if(!visible(x))continue;lamp(x,960);lamp(x,1280);tree(x,1140,j);tree(x,1070,j);}

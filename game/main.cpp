@@ -1,5 +1,4 @@
 #include <cstdio>
-#include <cmath>
 #include <unistd.h>
 struct Player { float x=0,y=0; int coins=0,level=1; };
 int main(){

@@ -14,7 +14,13 @@ jobs:
       - name: Instalar dependencias
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld make libpng-dev
+          sudo apt-get install -y clang lld make libpng-dev libsdl2-dev g++
+      - name: Validar jogabilidade e renderizacao SDL2
+        run: |
+          set -euxo pipefail
+          g++ -std=c++11 -O2 game/main.cpp $(sdl2-config --cflags --libs) -o /tmp/salsicha-test
+          /tmp/salsicha-test --self-test
+          SDL_VIDEODRIVER=dummy /tmp/salsicha-test --smoke
       - name: Instalar OpenOrbis
         run: |
           set -euxo pipefail
@@ -51,8 +57,13 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/output"
           find . -type f -iname '*.pkg' -exec cp {} "$GITHUB_WORKSPACE/output/" \;
           test -n "$(find "$GITHUB_WORKSPACE/output" -name '*.pkg' -print -quit)"
+          cd "$GITHUB_WORKSPACE/output"
+          sha256sum *.pkg > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Salsicha-PS4-prototipo-nativo
-          path: output/*.pkg
+          path: |
+            output/*.pkg
+            output/SHA256SUMS.txt
           if-no-files-found: error

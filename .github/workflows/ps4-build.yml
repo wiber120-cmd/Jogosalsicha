@@ -47,7 +47,7 @@ jobs:
           find "$project" -maxdepth 1 -type f -name "*.cpp" -delete
           find "$project" -maxdepth 1 -type f -name "*.c" -delete
           cp "$GITHUB_WORKSPACE/game/main.cpp" "$project/main.cpp"
-          make
+          make OBJS="$project/x64/Debug/main.o"
           mkdir -p "$GITHUB_WORKSPACE/output"
           find . -type f -iname '*.pkg' -exec cp {} "$GITHUB_WORKSPACE/output/" \;
           test -n "$(find "$GITHUB_WORKSPACE/output" -name '*.pkg' -print -quit)"

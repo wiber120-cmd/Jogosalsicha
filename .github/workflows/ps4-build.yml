@@ -32,7 +32,13 @@ jobs:
           set -euxo pipefail
           sample=$(find /tmp/oo-source/samples -type f -iname Makefile | grep -iE 'hello|pad|graphics' | head -n 1)
           test -n "$sample"
-          cd "$(dirname "$sample")"
+          cd "$OO_PS4_TOOLCHAIN/samples/hello_world"
+          ls -la sce_sys/about || true
+          cat Makefile
+          if [ ! -f sce_sys/about/right.sprx ]; then
+            echo "Arquivo opcional de direitos ausente; removendo referencia do exemplo"
+            sed -i "s@ sce_sys/about/right.sprx@@g" Makefile
+          fi
           make
           mkdir -p "$GITHUB_WORKSPACE/output"
           find . -type f -iname '*.pkg' -exec cp {} "$GITHUB_WORKSPACE/output/" \;

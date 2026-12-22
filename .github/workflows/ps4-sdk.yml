@@ -1,0 +1,28 @@
+name: PS4 - Validar SDK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/ps4-sdk.yml'
+jobs:
+  sdk:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obter SDK oficial
+        run: |
+          set -euxo pipefail
+          git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain.git sdk-source
+          git -C sdk-source rev-parse HEAD
+          curl -fsSL https://api.github.com/repos/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest -o release.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('release.json'))
+          print(r.get('tag_name'))
+          for a in r.get('assets',[]): print(a['name'], a['browser_download_url'])
+          PY
+      - name: Publicar diagnóstico
+        uses: actions/upload-artifact@v4
+        with:
+          name: openorbis-release-info
+          path: release.json

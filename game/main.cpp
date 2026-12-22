@@ -681,7 +681,7 @@ struct Platform {int x,y,w;};
 struct Shot {float x,y,v;bool active;};
 struct State {
  int mode=0,level=0,coins=0,hp=3,completed=0,tick=0,quest=0,questReward=0,miniHits=0,miniAttempts=0;
- float hx=0,hz=410,jumpZ=0,jumpV=0,px=70,py=FLOOR,vx=0,vy=0;
+ float hx=0,hz=460,jumpZ=0,jumpV=0,px=70,py=FLOOR,vx=0,vy=0;
  int facing=0,stageFace=1,inv=0,puzzle=0,bossHp=0,cool=0,bossCool=0,notice=0,noticeKind=0;
  bool hubTaken[20]={},stageTaken[20]={},trophies[10]={},grounded=true;
  bool jHeld=false,aHeld=false,bHeld=false,walking=false;float bossX=2800;Shot shots[8]={},hazards[8]={};
@@ -695,7 +695,7 @@ static void initHub(){for(int i=0;i<10;i++)portals[i]={float(-440+(i%5)*220),flo
 static void setupLevel(State&g,int lev){g.mode=1;g.level=lev;g.hp=3;g.px=72;g.py=FLOOR;g.vx=g.vy=0;g.grounded=true;g.stageFace=1;g.stageCoins=0;g.puzzle=0;g.bossHp=3+lev/3;g.bossX=2800;g.won=false;g.inv=0;g.cool=g.bossCool=0;g.notice=0;for(int i=0;i<8;i++){g.shots[i].active=g.hazards[i].active=false;platforms[i]={260+i*275,460+((i+lev*2)%3)*40,135+(lev%3)*12};}for(int i=0;i<20;i++){g.stageTaken[i]=false;coinX[i]=145+i*125;coinY[i]=(i%2==0||i>=16?580:platforms[i/2].y-44);if(i%2!=0&&i<16)coinX[i]=platforms[i/2].x+55;else if(i>=16)coinX[i]=2450+(i-16)*155;}}
 static int nearestPortal(const State&g){int best=-1;float dist=68*68;for(int i=0;i<10;i++){float x=g.hx-portals[i].x,z=g.hz-portals[i].z;float d=x*x+z*z;if(d<dist){dist=d;best=i;}}return best;}
 static bool near(float x,float y,float a,float b,float range){return std::fabs(x-a)<range&&std::fabs(y-b)<range;}
-static void hubReturn(State&g){g.mode=0;g.hx=0;g.hz=410;g.hp=3;g.jumpZ=g.jumpV=0;g.notice=0;}
+static void hubReturn(State&g){g.mode=0;g.hx=0;g.hz=460;g.hp=3;g.jumpZ=g.jumpV=0;g.notice=0;}
 static void damage(State&g){if(g.inv||g.won)return;g.hp--;g.inv=75;if(g.hp<=0){g.hp=3;g.px=72;g.py=FLOOR;g.vy=0;g.grounded=true;for(int i=0;i<8;i++)g.hazards[i].active=false;g.notice=150;g.noticeKind=2;}}
 static void fire(Shot*pool,float x,float y,float v){for(int i=0;i<8;i++)if(!pool[i].active){pool[i]={x,y,v,true};return;}}
 static void update(State&g,const Input&i){
@@ -780,7 +780,7 @@ static void phaseDraw(SDL_Renderer*r,const State&g){int cam=clampi(int(g.px)-390
  if(g.notice){panel(r,454,168,372,32);center(r,640,177,g.noticeKind==2?"TENTE NOVAMENTE":"LUZ ATIVADA",2,0xFFDB7C);}
  if(g.won){panel(r,290,240,700,220);center(r,640,270,"ESPETACULO CONCLUIDO!",4,0xFFDE89);for(int i=0;i<3;i++)star(r,570+i*70,345,27,0xFFCA47);center(r,640,396,"QUADRADO/CIRCULO - VOLTAR A PRACA",2,0xFFFFFF);}
 }
-static void miniDraw(SDL_Renderer*r,const State&g){sky(r);for(int n=0;n<12;n++)box(r,n*110,250,55,470,0x61304E);panel(r,220,178,840,405);center(r,640,208,"BARRACA DE ALVO",4,0xFFDC7B);center(r,640,260,"ACERTE A ZONA DOURADA TRES VEZES EM CINCO TENTATIVAS",2,0xFFF0D6);box(r,280,335,720,48,0x544366);box(r,580,335,120,48,0xE9AF4A);box(r,280+(g.tick*13)%720-6,326,12,65,0xFDF6DF);char s[70];std::snprintf(s,sizeof(s),"ACERTOS %d/3   TENTATIVAS %d/5",g.miniHits,g.miniAttempts);center(r,640,420,s,3,0xFFE1A0);center(r,640,476,g.miniPaid?(g.miniHits==3?"VITORIA! +30 MOEDAS":"TENTE OUTRA VEZ NA PRACA"):"QUADRADO/CIRCULO PARA PARAR",2,0xFFF2D4);center(r,640,530,"TRIANGULO - VOLTAR",2,0xE6DBF0);hud(r,g);}
+static void miniDraw(SDL_Renderer*r,const State&g){box(r,0,0,W,H,0x3A223D);sky(r);for(int n=0;n<12;n++)box(r,n*110,250,55,470,0x61304E);panel(r,220,178,840,405);center(r,640,208,"BARRACA DE ALVO",4,0xFFDC7B);center(r,640,260,"ACERTE A ZONA DOURADA TRES VEZES EM CINCO TENTATIVAS",2,0xFFF0D6);box(r,280,335,720,48,0x544366);box(r,580,335,120,48,0xE9AF4A);box(r,280+(g.tick*13)%720-6,326,12,65,0xFDF6DF);char s[70];std::snprintf(s,sizeof(s),"ACERTOS %d/3   TENTATIVAS %d/5",g.miniHits,g.miniAttempts);center(r,640,420,s,3,0xFFE1A0);center(r,640,476,g.miniPaid?(g.miniHits==3?"VITORIA! +30 MOEDAS":"TENTE OUTRA VEZ NA PRACA"):"QUADRADO/CIRCULO PARA PARAR",2,0xFFF2D4);center(r,640,530,"TRIANGULO - VOLTAR",2,0xE6DBF0);hud(r,g);}
 
 static int selfTest(){initHub();State g;Input idle={0,0,false,false,false};g.hx=hubCoins[0].x;g.hz=hubCoins[0].z;update(g,idle);if(g.coins!=1||g.quest!=1)return 11;
  g.hx=portals[0].x;g.hz=portals[0].z;update(g,{0,0,false,true,false});if(g.mode!=1||g.level!=0)return 12;update(g,idle);update(g,{0,0,true,false,false});if(g.py>=FLOOR||g.grounded)return 13;

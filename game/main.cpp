@@ -1,4 +1,8 @@
 #include <SDL2/SDL.h>
+static void rect(SDL_Renderer*r,int x,int y,int w,int h,int R,int G,int B){SDL_Rect q={x,y,w,h};SDL_SetRenderDrawColor(r,R,G,B,255);SDL_RenderFillRect(r,&q);}
+static void oval(SDL_Renderer*r,int x,int y,int a,int b,int R,int G,int B){SDL_SetRenderDrawColor(r,R,G,B,255);for(int j=-b;j<=b;j++){int i=a;while(i>0&&i*i*b*b+j*j*a*a>a*a*b*b)i--;SDL_RenderDrawLine(r,x-i,y+j,x+i,y+j);}}
+static void tent(SDL_Renderer*r,int x,int y,int w,int h){for(int j=0;j<h/2;j++){int half=4+j*w/h;for(int i=-half;i<=half;i++){bool stripe=((i+half)*8/(2*half+1))%2;SDL_SetRenderDrawColor(r,stripe?245:175,stripe?220:35,stripe?165:65,255);SDL_RenderDrawPoint(r,x+i,y+j);}}for(int i=0;i<8;i++)rect(r,x-w/2+i*w/8,y+h/2,w/8,h/2,i%2?245:175,i%2?220:35,i%2?165:65);rect(r,x-w/10,y+h*3/4,w/5,h/4,45,25,70);rect(r,x-2,y-25,4,25,245,200,65);rect(r,x+2,y-25,24,12,220,45,65);}
+static void clown(SDL_Renderer*r,int x,int y,int z,int walk){y-=z;oval(r,x+9,y+61+walk,10,5,190,35,50);oval(r,x+27,y+61-walk,10,5,190,35,50);rect(r,x+4,y+43,13,16,200,35,55);rect(r,x+19,y+43,13,16,200,35,55);oval(r,x+10,y+48,3,3,250,210,45);oval(r,x+25,y+52,3,3,45,160,220);oval(r,x+2,y+34,7,12,245,200,40);oval(r,x+34,y+34,7,12,45,170,85);rect(r,x+7,y+25,11,20,210,40,60);rect(r,x+18,y+25,12,20,35,90,210);oval(r,x+18,y+27,13,5,255,220,40);oval(r,x+18,y+12,13,13,242,200,155);oval(r,x+12,y+10,5,6,255,250,235);oval(r,x+24,y+10,5,6,255,250,235);oval(r,x+12,y+10,2,3,35,25,25);oval(r,x+24,y+10,2,3,35,25,25);oval(r,x+18,y+15,4,3,220,40,55);oval(r,x+18,y+20,8,3,255,250,235);oval(r,x+18,y+1,23,5,25,23,35);rect(r,x+6,y-10,12,10,200,40,60);rect(r,x+18,y-10,12,10,40,90,200);}
 struct Coin { int x,y; bool taken; };
 int main(){
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK|SDL_INIT_GAMECONTROLLER)<0)return 1;
@@ -32,13 +36,17 @@ int main(){
  int oldX=x,oldY=y; x+=dx;y+=dy;
  if(z<25){SDL_Rect feet={x,y+40,35,25};for(int i=0;i<3;i++)if(SDL_HasIntersection(&feet,&barriers[i])){x=oldX;y=oldY;break;}}
 if(x<20)x=20;if(x>1220)x=1220;if(y<280)y=280;if(y>650)y=650;
- SDL_SetRenderDrawColor(r,25,40,90,255);SDL_RenderClear(r);
- SDL_Rect ground={0,280,1280,440};SDL_SetRenderDrawColor(r,100,65,95,255);SDL_RenderFillRect(r,&ground);
- for(int i=0;i<10;i++){SDL_Rect tent={140+i*100,90,100,190};SDL_SetRenderDrawColor(r,i%2?240:180,i%2?210:35,i%2?150:55,255);SDL_RenderFillRect(r,&tent);}
- for(int i=0;i<10;i++){Coin &c=coins[i];if(!c.taken&&x<c.x+35&&x+35>c.x&&y<c.y+35&&y+55>c.y){c.taken=true;score++;}if(!c.taken){SDL_Rect q={c.x,c.y,24,24};SDL_SetRenderDrawColor(r,255,210,30,255);SDL_RenderFillRect(r,&q);}}
+ for(int j=0;j<280;j+=4)rect(r,0,j,1280,4,25+j/4,40+j/3,100+j/3);
+ for(int j=280;j<720;j+=4)rect(r,0,j,1280,4,75+(j-280)/12,100+(j-280)/15,85+(j-280)/20);
+ for(int j=300;j<720;j+=40){int w=160+(j-280)*2;rect(r,640-w/2,j,w,38,155,115,95);}
+ oval(r,1080,65,30,30,255,220,125);
+ tent(r,640,45,310,235);tent(r,230,125,160,155);tent(r,1040,125,160,155);
+ for(int i=0;i<8;i++){int tx=35+i*170;rect(r,tx,255,5,40,95,55,35);oval(r,tx+2,250,17,24,35,105,75);}
+
+ for(int i=0;i<10;i++){Coin &c=coins[i];if(!c.taken&&x<c.x+35&&x+35>c.x&&y<c.y+35&&y+55>c.y){c.taken=true;score++;}if(!c.taken){oval(r,c.x+12,c.y+12,12,12,170,100,20);oval(r,c.x+12,c.y+11,10,10,255,210,35);oval(r,c.x+9,c.y+7,3,3,255,245,150);}}
  for(int i=0;i<3;i++){SDL_SetRenderDrawColor(r,160,80,30,255);SDL_RenderFillRect(r,&barriers[i]);SDL_SetRenderDrawColor(r,255,190,80,255);SDL_RenderDrawRect(r,&barriers[i]);}
  SDL_Rect shadow={x,y+58,35,8};SDL_SetRenderDrawColor(r,55,35,55,255);SDL_RenderFillRect(r,&shadow);
- SDL_Rect body={x,y+20-z,35,45},head={x+5,y-z,25,25},hat={x-5,y-5-z,45,9};SDL_SetRenderDrawColor(r,30,90,230,255);SDL_RenderFillRect(r,&body);SDL_SetRenderDrawColor(r,255,220,180,255);SDL_RenderFillRect(r,&head);SDL_SetRenderDrawColor(r,20,20,25,255);SDL_RenderFillRect(r,&hat);
+ clown(r,x,y,z,(dx||dy)?int(SDL_GetTicks()/100%2)*4:0);
  for(int i=0;i<score;i++){SDL_Rect q={20+i*28,20,22,22};SDL_SetRenderDrawColor(r,255,210,30,255);SDL_RenderFillRect(r,&q);}
  if(score==10&&x>1150&&y<360&&stage<3){stage++;score=0;for(int i=0;i<10;i++){coins[i].taken=false;coins[i].y=330+((i+stage)%3)*95;}x=640;y=550;}
  for(int i=0;i<stage;i++){SDL_Rect marker={20+i*24,60,18,18};SDL_SetRenderDrawColor(r,100,190,255,255);SDL_RenderFillRect(r,&marker);}

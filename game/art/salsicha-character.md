@@ -1,0 +1,5 @@
+# Salsicha — referência visual aprovada
+
+O protagonista deve seguir a prancha 3D aprovada pelo usuário em 22/12/2026, substituindo o conceito anterior. Criança com cabelo escuro cacheado, olhos castanhos, sorriso natural, maquiagem branca contornada de preto ao redor dos olhos e da boca, nariz pintado de vermelho, bochechas rosadas. Chapéu largo preto com debrum claro e copa vermelha e azul. Gravata borboleta amarela gigante com círculos multicoloridos. Camisa assimétrica vermelha e azul, manga amarela de um lado e verde do outro, botão amarelo grande. Calça vermelha larga com círculos coloridos. Na prancha aprovada: luvas brancas e sapatos vermelhos com detalhes azuis, brancos e estrelas amarelas. Preservar proporções infantis, expressão, maquiagem e figurino em todas as animações. Estética 3D cartoon moderna. Não substituir pelo palhaço genérico anterior.
+
+Estado: direção artística aprovada; malha 3D, texturas, rig e integração no motor ainda pendentes. A prancha de imagem não é um modelo 3D executável.

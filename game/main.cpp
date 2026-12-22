@@ -643,7 +643,7 @@ static const char back_pixels[]=
 "AAAAAAAAAAAAAAAANDQ0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 
-// Salsicha - vertical slice v0.09 - ten long unique stages, animation, sound and expanded park. SDL2 renderer intentionally retains the
+// Salsicha - vertical slice v0.10 - ten long unique stages, animation, sound and expanded park. SDL2 renderer intentionally retains the
 // PS4-tested controller path and uses no external image/font dependencies.
 static const int W=1280,H=720, FLOOR=620, END=9600;
 static const float PI=3.14159265f;
@@ -738,7 +738,7 @@ static void hero(SDL_Renderer*r,int x,int feet,int h,int face,const AnimPose&a){
  SDL_Rect src={0,0,80,split+4},dst={x-w/2,feet-legH-topH-bob,w,topH+5};SDL_Point pivot={w/2,topH-2};float tilt=(face==1?1:face==-1?-1:0)*(7*a.lean+8*a.low);SDL_RenderCopyEx(r,tex[t],&src,&dst,tilt,&pivot,flip);
 }
 // Simulation is independent of SDL. Each character executes a finite-state AI.
-struct Input {int x,y;bool jump,action,back,run,crouch;};
+struct Input {int x,y;bool jump,action,back,run,crouch;int turn;};
 struct Spot {float x,z;};
 struct Platform {int x,y,w;};
 struct Shot {float x,y,v,dy;bool active;int kind;float origin;};
@@ -755,7 +755,8 @@ static const Spot shows[3]={{-1900,170},{0,80},{1900,170}};
 static const Spot stalls[4]={{-2310,390},{-1540,350},{1540,350},{2310,390}};
 static const Spot switches[6]={{-2480,115},{0,340},{2480,115},{-2000,465},{700,430},{2000,465}};
 struct Animal{float x,z,target,phase;int face,wait,mode;};
-static const Spot animalHomes[6]={{-1290,340},{-1110,430},{-820,340},{820,350},{1100,430},{1330,340}};
+static const Spot animalHomes[6]={{-1125,1120},{-675,1120},{-225,1120},{225,1120},{675,1120},{1125,1120}};
+static bool inPen(float x,float z){for(auto p:animalHomes)if(std::fabs(x-p.x)<180&&std::fabs(z-p.z)<132)return true;return false;}
 static const char* animalNames[6]={"LEAO","GIRAFA","ELEFANTE","MACACO","TIGRE","CAVALO"};
 static const int animalHeights[6]={112,176,140,90,108,124};
 struct State {
@@ -766,7 +767,7 @@ struct State {
  bool jHeld=false,aHeld=false,bHeld=false,walking=false;
  float bossX=BOSS_HOME,bossY=FLOOR,bossTarget=BOSS_HOME;int bossMode=0,bossTimer=0,bossDir=-1,bossCycle=0;
  Shot shots[8]={},hazards[8]={},snacks[8]={};int grab=0;
- Agent agents[8]={};Enemy enemies[EC]={};Animal animals[6]={};AnimPose anim;float camera=0,cameraZ=460;bool crouch=false;int animalSound=-1;int talkNpc=-1;
+ Agent agents[8]={};Enemy enemies[EC]={};Animal animals[6]={};AnimPose anim;float camera=0,cameraZ=460,yaw=0;int stamps=0,stampCount=0,stampTimer=0;bool crouch=false;int animalSound=-1;int talkNpc=-1;
  Visitor crowd[CROWD]={};int parkSteps[2]={},parkSnack=0,parkMsg=0,parkTimer=0,bossCombo=0;
  int checkpoints=0,springCool=0;
  int stageCoins=0,totalJumps=0,totalLights=0,totalStageCoins=0,totalWalk=0,miniWins=0,coyote=0,jumpBuffer=0;
@@ -791,8 +792,9 @@ static void parkInteract(State&g,int sw,int snack){
 }
 static void updateCrowd(State&g){for(int n=0;n<CROWD;n++){Visitor&v=g.crowd[n];Spot show=shows[n%3];Spot stall=stalls[n%4];if(v.mode==0||v.mode==3){if(--v.wait<=0){if(v.mode==0){v.mode=1;v.tx=stall.x+(n%3-1)*26;v.tz=stall.z+32;}else{v.mode=2;v.tx=show.x+(n/3%4-2)*62;v.tz=show.z+75+(n/12)*52;}}}
  else{float dx=v.tx-v.x,dz=v.tz-v.z,d=distance(dx,dz);if(d<4){if(v.mode==1){v.mode=3;v.snack=1+n%2;v.wait=160+(n%5)*20;}else{v.mode=0;v.snack=0;v.wait=180+(n%8)*26;}}else{v.x+=dx/d*(1.4f+n%3*.2f);v.z+=dz/d*(1.4f+n%3*.2f);v.face=sign(dx);}}}}
-static int nearestAnimal(const State&g){int id=-1;float best=70;for(int n=0;n<6;n++){float d=distance(g.hx-g.animals[n].x,g.hz-g.animals[n].z);if(d<best){best=d;id=n;}}return id;}
-static void updateAnimals(State&g){for(int n=0;n<6;n++){Animal&a=g.animals[n];a.phase+=.07f+(n==3?.07f:0);if(a.phase>2*PI)a.phase-=2*PI;if(distance(g.hx-a.x,g.hz-a.z)<83){a.mode=2;a.face=sign(g.hx-a.x);continue;}if(a.mode==2){a.mode=1;a.wait=50;}if(a.mode==1){if(--a.wait<=0){a.mode=0;a.target=animalHomes[n].x+std::sin(g.tick*.013f+n)*72;}continue;}float d=a.target-a.x;if(std::fabs(d)<2){a.mode=1;a.wait=55+n*9;}else{a.face=sign(d);a.x+=a.face*(n==2?.65f:n==5?1.9f:n==3?1.4f:1.0f);}}}
+static int nearestAnimal(const State&g){
+ for(int i=0;i<6;i++){Spot p=animalHomes[i];if(std::fabs(g.hx-p.x)<207&&std::fabs(g.hz-p.z)<164)return i;}return -1;}
+static void updateAnimals(State&g){for(int n=0;n<6;n++){Animal&a=g.animals[n];a.phase+=.07f+(n==3?.07f:0);if(a.phase>2*PI)a.phase-=2*PI;if(nearestAnimal(g)==n){a.mode=2;a.face=sign(g.hx-a.x);continue;}if(a.mode==2){a.mode=1;a.wait=50;}if(a.mode==1){if(--a.wait<=0){a.mode=0;a.target=animalHomes[n].x+std::sin(g.tick*.013f+n)*72;}continue;}float d=a.target-a.x;if(std::fabs(d)<2){a.mode=1;a.wait=55+n*9;}else{a.face=sign(d);a.x+=a.face*(n==2?.65f:n==5?1.9f:n==3?1.4f:1.0f);}}}
 static void setAgentTarget(State&g,int n){Agent&a=g.agents[n];Spot h=homes[n];float span=(n==0||n==5?18.f:48.f);a.tx=h.x+std::sin(g.tick*.017f+n*1.75f)*span;a.tz=h.z+std::cos(g.tick*.019f+n*2.f)*(n==0||n==5?7.f:18.f);a.mode=WANDER;}
 static void updateAgents(State&g){
  for(int n=0;n<8;n++){Agent&a=g.agents[n];float dx=g.hx-a.x,dz=g.hz-a.z,d=distance(dx,dz);a.walking=false;
@@ -822,7 +824,7 @@ static void setupLevel(State&g,int lev){g.mode=1;g.level=lev;g.hp=3;g.px=72;g.py
 }
 static void movePlatforms(State&g){for(int n=0;n<PC;n++){Platform old=platforms[n],p=basePlatforms[n];if(g.level==1||g.level==5||g.level==9)p.y+=int(std::sin((g.tick+n*23)*.028f)*30);else if(g.level==4||g.level==7||g.level==2)p.x+=int(std::sin((g.tick+n*17)*.024f)*36);
  if(g.grounded&&std::fabs(g.py-old.y)<1&&g.px>=old.x-15&&g.px<=old.x+old.w+15){g.px+=p.x-old.x;g.py+=p.y-old.y;}platforms[n]=p;if(n*2+1<SC){coinX[n*2+1]=p.x+p.w/2;coinY[n*2+1]=p.y-37;}}}
-static void hubReturn(State&g){g.mode=0;g.hx=0;g.hz=460;g.hvx=g.hvz=0;g.camera=0;g.cameraZ=460;g.anim=AnimPose();g.hp=3;g.jumpZ=g.jumpV=0;g.notice=0;g.talkNpc=-1;}
+static void hubReturn(State&g){g.mode=0;g.hx=0;g.hz=460;g.hvx=g.hvz=0;g.camera=0;g.cameraZ=460;g.yaw=0;g.anim=AnimPose();g.hp=3;g.jumpZ=g.jumpV=0;g.notice=0;g.talkNpc=-1;}
 static void damage(State&g){if(g.inv||g.won)return;g.hp--;g.inv=85;if(g.hp<=0){g.hp=3;g.px=g.checkpoints?puzzleX(g.checkpoints-1)+85.f:72.f;g.py=FLOOR;g.vy=g.vx=0;g.grounded=true;for(int i=0;i<8;i++)g.hazards[i].active=false;g.notice=150;g.noticeKind=2;}}
 static void fire(Shot*pool,float x,float y,float v,float dy=0,int kind=0){for(int i=0;i<8;i++)if(!pool[i].active){pool[i]={x,y,v,dy,true,kind,x};return;}}
 static void enemyAI(State&g,Enemy&e,int n){
@@ -872,15 +874,21 @@ static bool vulnerable(const State&g,const Shot&s){
 static void update(State&g,const Input&i){
  g.tick++;bool jump=i.jump&&!g.jHeld,act=i.action&&!g.aHeld,back=i.back&&!g.bHeld;g.jHeld=i.jump;g.aHeld=i.action;g.bHeld=i.back;if(g.notice>0&&--g.notice==0)g.talkNpc=-1;
  if(g.mode==0){
+  if(g.stampTimer)g.stampTimer--;
+  if(back)g.yaw=0;else g.yaw+=i.turn*.0048f;
+  if(g.yaw>PI)g.yaw-=2*PI;if(g.yaw<-PI)g.yaw+=2*PI;
   float len=distance(i.x,i.y),scale=len>6?6.f/len:1.f;
   g.crouch=i.crouch&&g.jumpZ==0;float mul=g.crouch?.38f:i.run?1.60f:1.f;float ax=i.x*scale*.72f*mul,az=i.y*scale*.64f*mul;g.hvx=i.x?g.hvx+(ax-g.hvx)*.32f:0;g.hvz=i.y?g.hvz+(az-g.hvz)*.32f:0;
   if(std::fabs(g.hvx)<.04f)g.hvx=0;if(std::fabs(g.hvz)<.04f)g.hvz=0;
-  float oldX=g.hx,oldZ=g.hz;g.hx=clampf(g.hx+g.hvx,-HUB_LIMIT,HUB_LIMIT);g.hz=clampf(g.hz+g.hvz,45,720);
-  g.walking=distance(g.hvx,g.hvz)>.2f;g.totalWalk+=int(distance(g.hx-oldX,g.hz-oldZ));if(g.walking){if(std::fabs(g.hvx)>=std::fabs(g.hvz))g.facing=sign(g.hvx);else g.facing=g.hvz<0?2:0;}
+  float oldX=g.hx,oldZ=g.hz;
+  float c=std::cos(g.yaw),t=std::sin(g.yaw);
+  float nx=clampf(oldX+c*g.hvx+t*g.hvz,-HUB_LIMIT,HUB_LIMIT),nz=clampf(oldZ-t*g.hvx+c*g.hvz,45,1590);
+  if(!inPen(nx,oldZ))g.hx=nx;if(!inPen(g.hx,nz))g.hz=nz;
+  g.walking=distance(g.hx-oldX,g.hz-oldZ)>.15f;g.totalWalk+=int(distance(g.hx-oldX,g.hz-oldZ));if(g.walking){if(std::fabs(g.hvx)>=std::fabs(g.hvz))g.facing=sign(g.hvx);else g.facing=g.hvz<0?2:0;}
   if(jump&&g.jumpZ==0&&!g.crouch){g.jumpV=12.6f;g.totalJumps++;}if(g.jumpV||g.jumpZ){g.jumpZ+=g.jumpV;g.jumpV-=.8f;if(g.jumpZ<=0){g.jumpZ=g.jumpV=0;}}
   for(int n=0;n<20;n++)if(!g.hubTaken[n]&&near(g.hx,g.hz,hubCoins[n].x,hubCoins[n].z,24)){g.hubTaken[n]=true;g.coins++;g.quest++;}
   g.camera+=(clampf(g.hx,-HUB_LIMIT,HUB_LIMIT)-g.camera)*.15f;g.cameraZ+=(g.hz-g.cameraZ)*.18f;animate(g.anim,distance(g.hvx,g.hvz),g.jumpZ==0,g.crouch,-g.jumpV);updateAgents(g);updateAnimals(g);updateCrowd(g);if(g.parkTimer>0)--g.parkTimer;
-  if(act){int sw=nearestSpot(g,switches,6,52),food=nearestSpot(g,stalls,4,60);if(sw>=0||food>=0){parkInteract(g,sw,food);return;}int p=nearestPortal(g),n=nearestNPC(g);if(p>=0){setupLevel(g,p);return;}if(n>=0)talk(g,n);else{int animal=nearestAnimal(g);if(animal>=0)g.animalSound=animal;}}
+  if(act){int sw=nearestSpot(g,switches,6,52),food=nearestSpot(g,stalls,4,60);if(sw>=0||food>=0){parkInteract(g,sw,food);return;}int p=nearestPortal(g),n=nearestNPC(g);if(p>=0){setupLevel(g,p);return;}if(n>=0)talk(g,n);else{int animal=nearestAnimal(g);if(animal>=0){g.animalSound=animal;if(!(g.stamps&(1<<animal))){g.stamps|=1<<animal;g.stampCount++;g.coins+=g.stampCount==6?105:5;g.stampTimer=135;}}}}
   if(g.talkNpc>=0&&distance(g.hx-g.agents[g.talkNpc].x,g.hz-g.agents[g.talkNpc].z)>110){g.talkNpc=-1;g.notice=0;}
   return;
  }
@@ -940,12 +948,15 @@ static void drawNPC(SDL_Renderer*r,const State&g,int n,bool selected){
 static void hud(SDL_Renderer*r,const State&g){char s[64];panel(r,24,18,382,61);txt(r,39,24,"SALSICHA",3,0xFFD577);txt(r,41,53,"O REINO MAGICO DO CIRCO",1,0xD8CEE6);panel(r,822,18,434,61);coin(r,848,48,14,g.tick);std::snprintf(s,sizeof(s),"%04d",g.coins);txt(r,870,33,s,3,0xFFE7A7);for(int i=0;i<g.hp;i++)heart(r,1004+i*35,46);star(r,1130,47,16,0xF7C644);std::snprintf(s,sizeof(s),"%d/10",g.completed);txt(r,1150,37,s,2,0xFFDE9D);}
 static void minimap(SDL_Renderer*r,const State&g){int x=1003,y=505,w=248,h=145;panel(r,x,y,w,h);txt(r,x+9,y+5,"MAPA DO PARQUE",2,0xFFD385);int top=y+33;alphaBox(r,x+9,top,w-18,h-43,0x315163,185);
  for(int j=0;j<3;j++)box(r,x+9+j*(w-18)/3,top+4,(w-18)/3-2,h-51,0x393750);
- auto mx=[&](float a){return x+12+int((a+HUB_LIMIT)/(HUB_LIMIT*2.f)*(w-24));};auto mz=[&](float a){return top+5+int((a-45)/675*(h-52));};
+ auto mx=[&](float a){return x+12+int((a+HUB_LIMIT)/(HUB_LIMIT*2.f)*(w-24));};auto mz=[&](float a){return top+5+int((a-45)/1545*(h-52));};
+ for(int z=850;z<1500;z+=520)box(r,mx(-1500),mz(z),mx(1500)-mx(-1500),3,0x897974);
+ for(int i=-1;i<=1;i++)box(r,mx(i*1500),mz(460),3,mz(1370)-mz(460),0x897974);
+ for(int i=0;i<6;i++)box(r,mx(animalHomes[i].x)-7,mz(1120)-6,15,13,(g.stamps&(1<<i))?0x298A71:0x716246);
  for(int n=0;n<10;n++)ellipse(r,mx(portals[n].x),mz(portals[n].z),4,4,g.trophies[n]?0x75EBA9:0xF8C761);
  for(int n=0;n<8;n++)ellipse(r,mx(g.agents[n].x),mz(g.agents[n].z),2,2,0xF0E2D4);
  for(int n=0;n<6;n++)ellipse(r,mx(g.animals[n].x),mz(g.animals[n].z),3,3,0xE8AA66);
  for(int n=0;n<6;n++)ellipse(r,mx(switches[n].x),mz(switches[n].z),3,3,g.parkSteps[n/3]>n%3?0x71EE9A:0xEBA5FF);for(int n=0;n<4;n++)box(r,mx(stalls[n].x)-2,mz(stalls[n].z)-2,5,5,0xFF9BB5);
- int X=mx(g.hx),Y=mz(g.hz);tri(r,X,Y-7,X-5,Y+5,X+5,Y+5,0x5FFCFF);}
+ int X=mx(g.hx),Y=mz(g.hz);float dx=-std::sin(g.yaw),dy=-std::cos(g.yaw);tri(r,X+9*dx,Y+9*dy,X-5*dx+5*dy,Y-5*dy-5*dx,X-5*dx-5*dy,Y-5*dy+5*dx,0x5FFCFF);}
 static void visitorDraw(SDL_Renderer*r,const State&g,int n){
  const Visitor&v=g.crowd[n];int x=sx(v.x,v.z),y=sy(v.z);if(x<-50||x>W+50)return;int h=50+n%5*6;int bob=(v.mode==1||v.mode==2)?int(std::sin(g.tick*.38f+n)*3):0;unsigned c=colors[(n*3+2)%10],skin=n%3==0?0xC08257:n%3==1?0xE9B58B:0xF4D1AB;
  shadow(r,x,y,14,4);int top=y-h+bob;box(r,x-10,top+22,20,h-33,shade(c,.9f));ellipse(r,x,top+12,11,13,skin);ellipse(r,x,top+4,12,6,n%2?0x5C3929:0x332735);int stride=(v.mode==1||v.mode==2)?int(std::sin(g.tick*.35f+n)*7):0;
@@ -974,9 +985,10 @@ static Img chars[3],performers[8],beasts[6],paving,grass;
 static unsigned frame[MAX_RW*MAX_RH];static float depth[MAX_RW*MAX_RH];
 static SDL_Texture* screenTex=nullptr;static V eye={0,0,0};
 static const float cs=.940f,sn=.3412f;static float focal=660.f;static int slowFrames=0,fastFrames=0;
-static int meshCount=0, pixelsCount=0;
+static bool playerLayer=false;static int meshCount=0, pixelsCount=0;
 static unsigned mix(unsigned a,unsigned b,float t){t=clampf(t,0,1);return (unsigned((a>>16&255)*(1-t)+(b>>16&255)*t)<<16)|(unsigned((a>>8&255)*(1-t)+(b>>8&255)*t)<<8)|unsigned((a&255)*(1-t)+(b&255)*t);}
-static Q camera(V p,float u=0,float v=0){p=sub(p,eye);return {p.x,p.y*cs-p.z*sn,-p.z*cs-p.y*sn,u,v};}
+static float co=1,si=0,focusX=0;
+static Q camera(V p,float u=0,float v=0){p=sub(p,eye);float rx=p.x*co-p.z*si;p.z=p.z*co+p.x*si;return {rx,p.y*cs-p.z*sn,-p.z*cs-p.y*sn,u,v};}
 static Screen project(Q a){float inv=1.f/a.d;return {RW*.5f+a.x*focal*inv,RH*.5f-a.y*focal*inv,inv,a.u*inv,a.v*inv};}
 static Q lerp(Q a,Q b,float t){return {a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.d+(b.d-a.d)*t,a.u+(b.u-a.u)*t,a.v+(b.v-a.v)*t};}
 static float edge(Screen a,Screen b,float x,float y){return (x-a.x)*(b.y-a.y)-(y-a.y)*(b.x-a.x);}
@@ -988,9 +1000,9 @@ static void raster(Q aa,Q bb,Q cc,unsigned color,const Img* im=nullptr){
  if(r<l||bot<t)return;float inv=1.f/area;
  float dx0=(c.y-b.y)*inv,dx1=(a.y-c.y)*inv,dx2=(b.y-a.y)*inv;
  for(int y=t;y<=bot;y++){float p=edge(b,c,l+.5f,y+.5f)*inv,q=edge(c,a,l+.5f,y+.5f)*inv,s=1-p-q;
- for(int x=l;x<=r;x++,p+=dx0,q+=dx1,s+=dx2){if(p<0||q<0||s<0)continue;float iz=p*a.iz+q*b.iz+s*c.iz;int id=y*RW+x;if(iz<=depth[id])continue;
+ for(int x=l;x<=r;x++,p+=dx0,q+=dx1,s+=dx2){if(p<0||q<0||s<0)continue;float iz=p*a.iz+q*b.iz+s*c.iz;int id=y*RW+x;if(!playerLayer&&iz<=depth[id])continue;
  unsigned col=color;if(im&&im->p){float u=(p*a.u+q*b.u+s*c.u)/iz,v=(p*a.v+q*b.v+s*c.v)/iz;int ix=clampi(int(u*(im->w-1)+.5f),0,im->w-1),iy=clampi(int(v*(im->h-1)+.5f),0,im->h-1);unsigned src=im->p[iy*im->w+ix];if((src>>24)<100)continue;col=src&0xffffff;if(im==&paving||im==&grass){
- float d=1.f/iz;float wx=eye.x+(x-RW*.5f)*d/focal;float wz=eye.z+((RH*.5f-y)*d/focal)*(-sn)-d*cs;
+ float d=1.f/iz;float lx=(x-RW*.5f)*d/focal,lz=((RH*.5f-y)*d/focal)*(-sn)-d*cs;float wx=eye.x+lx*co+lz*si,wz=eye.z+lz*co-lx*si;
  float dx=std::fmod(wx+2850.f+95.f,190.f)-95.f;float dz=std::fmin(std::fabs(wz+105),std::fabs(wz-600));float glow=clampf(1.f-(dx*dx+dz*dz)/23000.f,0,1);
  float centerGlow=clampf(1.f-(wx*wx+(wz-20)*(wz-20))/260000.f,0,1);
  col=mix(shade(col,.86f),shade(col,1.2f),glow*.75f+centerGlow*.25f);col=mix(col,0xE7A86A,glow*.15f);col=mix(col,0x585D89,clampf((d-1400)/3500,0,.5f));}}
@@ -1025,10 +1037,10 @@ static void disc(V p,float r,float rz,unsigned col,int n=14){for(int i=0;i<n;i++
 static void decodeImg(Img&dst,const PackedImage&im){if(dst.p)return;dst.w=im.w;dst.h=im.h;size_t cap=std::strlen(im.data)*3/4+4;unsigned char*bytes=(unsigned char*)std::malloc(cap);dst.p=(unsigned*)std::malloc(size_t(im.w)*im.h*4);if(!bytes||!dst.p){std::free(bytes);std::free(dst.p);dst.p=nullptr;return;}unsigned v=0;int bits=0;size_t n=0;for(const char*p=im.data;*p;p++){int d=decode64(*p);if(d<0)continue;v=(v<<6)|unsigned(d);bits+=6;if(bits>=8){bits-=8;bytes[n++]=(v>>bits)&255;}}size_t pos=0,out=0,total=size_t(im.w)*im.h;while(pos<n&&out<total){unsigned ctl=bytes[pos++];if(ctl>=128){size_t k=(ctl&127)+3;if(pos>=n||out+k>total)break;unsigned c=im.pal[bytes[pos++]];while(k--)dst.p[out++]=c;}else{size_t k=ctl+1;if(pos+k>n||out+k>total)break;while(k--)dst.p[out++]=im.pal[bytes[pos++]];}}if(out!=total){std::free(dst.p);dst.p=nullptr;}std::free(bytes);}
 static void decodeHero(Img& dst,const unsigned*pal,const char*data){if(dst.p)return;dst.w=SPRITE_WIDTH;dst.h=SPRITE_HEIGHT;dst.p=(unsigned*)std::malloc(dst.w*dst.h*4);if(!dst.p)return;unsigned v=0;int bits=0,n=0;for(;*data&&n<dst.w*dst.h;data++){int d=decode64(*data);if(d<0)continue;v=(v<<6)|unsigned(d);bits+=6;if(bits>=8){bits-=8;dst.p[n++]=pal[(v>>bits)&255];}}}
 static void imagePart(const Img&im,V feet,float w,float h,float u0,float v0,float u1,float v1,float lean=0){
- if(!im.p)return;Q a=camera({feet.x-w/2,feet.y+h,feet.z},u0,v0),b=camera({feet.x+w/2,feet.y+h,feet.z},u1,v0),c=camera({feet.x+w/2,feet.y,feet.z},u1,v1),d=camera({feet.x-w/2,feet.y,feet.z},u0,v1);a.x+=lean;b.x+=lean;triangle(a,b,c,0xffffff,&im);triangle(a,c,d,0xffffff,&im);
+ if(!im.p)return;Q a=camera({feet.x,feet.y+h,feet.z},u0,v0),b=a,c=camera(feet,u1,v1),d=c;b.u=u1;d.u=u0;a.x-=w/2;b.x+=w/2;c.x+=w/2;d.x-=w/2;a.x+=lean;b.x+=lean;triangle(a,b,c,0xffffff,&im);triangle(a,c,d,0xffffff,&im);
 }
 static void billboard(const Img&im,V p,float h,int face,float tilt=0){float w=h*im.w/im.h;imagePart(im,p,w,h,face<0?1:0,0,face<0?0:1,1,tilt);}
-static bool visible(float x,float margin=850){return std::fabs(x-eye.x)<margin+650;}
+static bool visible(float x,float margin=850){return std::fabs(x-focusX)<margin+950;}
 static void tent3(float x,float z,float radius,float wall,float tip,unsigned col,int tick){
  if(!visible(x,radius))return;const int N=24;float peak=wall+tip;V top={x,peak,z};for(int n=0;n<N;n++){float a=n*2*PI/N,b=(n+1)*2*PI/N;float ca=std::cos(a),sa=std::sin(a),cb=std::cos(b),sb=std::sin(b);unsigned c=n%2?0xF5DEB4:col;V A={x+radius*ca,0,z+radius*sa},B={x+radius*cb,0,z+radius*sb},C={B.x,wall,B.z},D={A.x,wall,A.z};
  if(!(sa>.91f&&sb>.91f)){quad3(A,B,C,D,c);quad3({A.x,wall-12,A.z},{B.x,wall-12,B.z},C,D,0xD5A04A,true);}
@@ -1071,10 +1083,12 @@ static void bunting(float x,float z,int tick,unsigned c){
 static void balloons(float x,float z,int tick){if(!visible(x))return;for(int i=0;i<5;i++){float t=tick*.045f+i;V A={x,22,z},B={x+(i-2)*10+std::sin(t)*4,68+std::sin(t*.8f)*7+i%2*11,z+std::cos(t)*6};tube(A,B,.6f,.6f,0xB58D73,4);ball(B,8,11,8,colors[(i*2+1)%10],9);ball(add(B,{-2,3,5}),2,3,1.5f,0xF8DBBB,5,true);}}
 static void ground(const State&g){
  material(paving,false);material(grass,true);
- for(int x=-3520;x<3520;x+=160){if(std::fabs(x-eye.x)>2400)continue;for(int z=-960;z<1280;z+=160)tile(x,z,160,(z< -160||z>=640)?grass:paving);}
+ for(int x=-4160;x<4160;x+=160){if(std::fabs(x-focusX)>2100)continue;for(int z=-1600;z<3200;z+=160){
+ bool path=(z>=-160&&z<640)||(z==800||z==1280||z==1440)||(z>=640&&z<1280&&(x==-160||x==0||x==-1600||x==1440));
+ tile(x,z,160,path?paving:grass);}}
  // stone borders, lamps and landscaped flowerbeds
  for(int x=-2880;x<2880;x+=160){if(!visible(x))continue;cub({float(x),0,640},158,4,9,0xC9AB98);cub({float(x),0,-160},158,4,9,0xC9AB98);}
- for(int x=-2800;x<2800;x+=190){if(!visible(x))continue;lamp(x,-105);if(x%3==0)lamp(x,600);tree(x,-680,(x/190)&1);tree(x,840,(x/190)&1);}
+ for(int x=-2800;x<2800;x+=190){if(!visible(x))continue;lamp(x,-105);if(x%3==0)lamp(x,600);tree(x,-680,(x/190)&1);tree(x,1720,(x/190)&1);}
  for(int x=-2600;x<2700;x+=420){if(!visible(x))continue;cub({float(x),10,610},58,5,19,0x976C58);cub({float(x),16,603},58,16,4,0xAA7857);for(int k=-1;k<=1;k+=2)cub({x+k*23.f,0,610},5,10,14,0x62485A);}
  for(int x=-2700;x<2800;x+=400){if(!visible(x))continue;for(int j=0;j<5;j++)ball({x+j*19.f,5,710},14,8,12,j%2?0xC778AE:0xF19C8C,6);}
 }
@@ -1098,16 +1112,31 @@ static void animalPalm(float x,float z,float h,int tick){
   quad3(root,left,tip,right,k%2?0x48A57E:0x75BA85);
  }
 }
+static void zooFence(float x,float z,int n){
+ // Four continuous rails and corner posts. A low front rail preserves the view.
+ for(int side=0;side<4;side++){
+  bool along=side<2;float f=side%2?1.f:-1.f;int count=along?8:6;
+  for(int k=0;k<count;k++){
+   float a=-1.f+2.f*k/count,b=a+1.f/count;
+   float X=x+166*(along?a:f),Z=z+116*(along?f:a);
+   float bx=x+166*(along?b:f),bz=z+116*(along?f:b);
+   cub({X,0,Z},7,42,7,0x784638);cub({X,40,Z},9,4,9,0xE2AD64);
+   if(k%2==0)ball({X,47,Z},3.7f,4,3.7f,0xFFCF75,5,true);
+   for(int j=0;j<2;j++)cub({bx,10+j*19.f,bz},along?42:4,5,along?4:39,0xBD784C);
+  }
+ }
+ for(int i=-1;i<=1;i+=2){float X=x+130*i;animalPalm(X,z-76,65+n*3,0);ball({X,8,z+75},21,15,18,0x428262,7);}
+}
 static void animalHabitat(const State&g,int n){
  if(n<0||n>=6)return;const Spot&h=animalHomes[n];if(!visible(h.x,115))return;
  static const unsigned turf[]={0xB2A168,0x91B57D,0x77A997,0x8AB67E,0x82A78A,0xA1BB87};
  static const unsigned border[]={0xDDBB74,0xE8BE79,0xB3D8D3,0xDAB789,0xD4AF81,0xEAD3A9};
  static const unsigned blooms[]={0xFFBB77,0xFFE07C,0xEBA7CD,0xFFB776,0xECA68E,0xE7A5CD};
- float x=h.x,z=h.z;unsigned c=turf[n],b=border[n];
+ float x=h.x,z=h.z;zooFence(x,z,n);unsigned c=turf[n],b=border[n];
  // Decorative lawns lie flush with ground. The front is open to visitors.
- disc({x,.26f,z},84,52,b,24);
- disc({x,.42f,z},80,48,c,24);
- disc({x,.5f,z+9},67,32,mix(c,0xEDD69B,.27f),24);
+ cub({x,.12f,z},332,.22f,232,b);cub({x,.36f,z},324,.20f,224,c);
+ disc({x,.65f,z},148,92,mix(c,0xFFE9BC,.15f),24);
+ disc({x,.78f,z+9},95,40,mix(c,0xEDD69B,.27f),24);
  // rear flower pockets and low stones, not physical fences
  for(int k=0;k<6;k++){float a=PI+(.20f+k*.52f);float X=x+76*std::cos(a),Z=z+47*std::sin(a);
   ball({X,2.6f,Z},6,2.3f,4,0xC9AD90,6);
@@ -1173,7 +1202,7 @@ static void animalHabitat(const State&g,int n){
  }
  // Brief greeting sparkles indicate the animal's friendly reaction to the player.
  const Animal&a=g.animals[n];
- if(a.mode==2){float height=animalHeights[n]*.8f;for(int i=0;i<3;i++){float t=g.tick*.045f+i*2*PI/3;
+ if(a.mode==2){float height=animalHeights[n]*1.07f;for(int i=0;i<3;i++){float t=g.tick*.045f+i*2*PI/3;
   float X=a.x+std::cos(t)*17,y=height+8+std::sin(t)*4;ball({X,y,a.z+1},2,2,2,0xFFE5A5,5,true);}
  }
 }
@@ -1182,15 +1211,19 @@ static bool render(SDL_Renderer*r,const State&g){
  Uint32 renderStart=SDL_GetTicks();if((slowFrames>=12&&RW>640)||(fastFrames>=150&&RW<MAX_RW)){if(slowFrames>=12)RW=RW==960?800:640;else RW=RW==640?800:960;RH=RW*9/16;focal=660.f*RW/960.f;slowFrames=fastFrames=0;if(screenTex)SDL_DestroyTexture(screenTex);screenTex=nullptr;}if(!screenTex)screenTex=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,RW,RH);if(!screenTex)return false;
  decodeHero(chars[0],front_palette,front_pixels);decodeHero(chars[1],side_palette,side_pixels);decodeHero(chars[2],back_palette,back_pixels);
  for(int i=0;i<8;i++)decodeImg(performers[i],*npcImages[i]);for(int i=0;i<6;i++)decodeImg(beasts[i],*animalImages[i]);
- eye={g.camera,410,g.cameraZ+930};meshCount=pixelsCount=0;
+ co=std::cos(g.yaw);si=std::sin(g.yaw);focusX=g.camera;eye={g.camera+si*570,290,g.cameraZ+co*570};meshCount=pixelsCount=0;
  for(int y=0;y<RH;y++){unsigned c=mix(0x24264F,0xD395AA,clampf(y/float(RH)*1.6f,0,1));for(int x=0;x<RW;x++){frame[y*RW+x]=0xff000000u|c;depth[y*RW+x]=0;}}
  for(int i=0;i<100;i++){int x=(i*199+83)%RW,y=(i*67+17)%125;frame[y*RW+x]=0xffeed9c4;}
- skyline();ground(g);for(int n=0;n<6;n++)animalHabitat(g,n);
+ skyline();ground(g);
+ for(int j=-3;j<=3;j++){float x=j*450.f;if(!visible(x))continue;lamp(x,960);lamp(x,1280);tree(x,1140,j);tree(x,1070,j);}
+ for(int j=-1;j<=1;j+=2){cub({j*90.f,0,805},14,153,14,0x227D71);cub({j*90.f,146,805},22,11,22,0xFFCC73,true);}
+ cub({0,147,805},190,25,11,0x22655E);for(int j=-4;j<=4;j++)ball({j*20.f,175,805},4,4,4,0xFFD873,6,true);
+ for(int n=0;n<6;n++)animalHabitat(g,n);
  tent3(0,-355,267,145,220,0xC52D55,g.tick);
  tent3(-1250,-260,150,82,142,0x3F79B6,g.tick);tent3(1250,-265,150,82,145,0xA14CA4,g.tick);
  tent3(-2450,-320,175,100,168,0xDA7448,g.tick);tent3(2460,-360,185,100,175,0x3D9F99,g.tick);
  wheel(650,-406,g.tick);carousel(-650,-340,g.tick);
- for(int x=-2400;x<2600;x+=600){bunting(x,565,g.tick,colors[(x+2400)/600%10]);balloons(x+170,520,g.tick);}
+ for(int x=-2400;x<2600;x+=600){bunting(x,-75,g.tick,colors[(x+2400)/600%10]);balloons(x+170,520,g.tick);}
  for(int n=0;n<3;n++){Spot p=shows[n];if(!visible(p.x))continue;tube({p.x,0,p.z-44},{p.x,17,p.z-44},105,105,0x8D3C67,20);tube({p.x,17,p.z-44},{p.x,22,p.z-44},105,101,0xD9B16B,20);for(int j=0;j<3;j++){int id=(n*2+j+1)%8;float x=p.x+(j-1)*51,y=24+std::fabs(std::sin(g.tick*.065f+j))*((j==1)?18:2);billboard(performers[id],{x,y,p.z-44},94,1,std::sin(g.tick*.08f+j)*3);for(int k=0;k<3;k++){float a=g.tick*.055f+k*2*PI/3;ball({x+std::cos(a)*16,y+100+std::sin(a)*10,p.z-43},3.8f,3.8f,3.8f,colors[(k+n)%10],6,true);}}}
  for(int n=0;n<4;n++)if(visible(stalls[n].x))stall3(stalls[n].x,stalls[n].z-16,n);
  for(int n=0;n<10;n++){Spot p=portals[n];if(!visible(p.x))continue;unsigned c=g.trophies[n]?0x69C796:colors[n];tube({p.x,0,p.z},{p.x,8,p.z},32,32,0x9C746A,16);for(int k=-1;k<=1;k+=2)tube({p.x+k*24,4,p.z},{p.x+k*24,56,p.z},4,4,0xDCB36A,6);for(int k=0;k<12;k++){float a=k*PI/12,b=a+PI/12;V A={p.x+24*std::cos(a),56+24*std::sin(a),p.z},B={p.x+24*std::cos(b),56+24*std::sin(b),p.z};tube(A,B,4,4,0xE1B363,5);ball(A,2.8f,2.8f,2.8f,c,5,true);}ball({p.x,41+std::sin(g.tick*.06f+n)*5,p.z},12,16,6,c,9,true);}
@@ -1198,13 +1231,13 @@ static bool render(SDL_Renderer*r,const State&g){
  for(int n=0;n<20;n++)if(!g.hubTaken[n]&&visible(hubCoins[n].x)){Spot p=hubCoins[n];float a=g.tick*.08f+n;ball({p.x,19+std::sin(a)*4,p.z},4+6*std::fabs(std::cos(a)),10,4+6*std::fabs(std::sin(a)),0xFFD166,10,true);}
  for(int n=0;n<CROWD;n++){const Visitor&v=g.crowd[n];person(v.x,v.z,n,v,g.tick);}
  for(int n=0;n<8;n++){const Agent&a=g.agents[n];if(!visible(a.x))continue;disc({a.x,.7f,a.z},15,8,0x8D677B);billboard(performers[n],{a.x,a.walking?std::fabs(std::sin(g.tick*.32f+n))*3:0,a.z},94,a.face,a.walking?std::sin(g.tick*.2f+n)*2:0);}
- for(int n=0;n<6;n++){const Animal&a=g.animals[n];if(!visible(a.x))continue;disc({a.x,.7f,a.z},35,17,0x896779);float bob=a.mode==0?std::fabs(std::sin(a.phase))*(n==3?16:4):std::sin(a.phase*.5f)*1.2f;billboard(beasts[n],{a.x,bob,a.z},animalHeights[n]*1.03f,a.face,std::sin(a.phase)*1.5f);}
+ for(int n=0;n<6;n++){const Animal&a=g.animals[n];if(!visible(a.x))continue;disc({a.x,1.05f,a.z},35,17,0x896779);float bob=a.mode==0?std::fabs(std::sin(a.phase))*(n==3?16:4):std::sin(a.phase*.5f)*1.2f;billboard(beasts[n],{a.x,bob,a.z},animalHeights[n]*1.03f,a.face,std::sin(a.phase)*1.5f);}
  // Preserve the approved face/costume as a textured animated billboard, depth-tested.
  int id=g.facing==2?2:g.facing==0?0:1;const Img&im=chars[id];float h=130,low=g.anim.low,leg=h*(1-134.f/220)*(1-.55f*low-.12f*g.anim.squash),top=h*134.f/220;float bob=std::fabs(std::sin(g.anim.phase))*3*g.anim.weight;
  float w=h*im.w/im.h, u0=g.facing==1?1.f:0.f,u1=1-u0;disc({g.hx,.75f,g.hz},18,11,0x795D72);float gait=std::sin(g.anim.phase)*g.anim.weight;
- for(int k=0;k<2;k++){float ua=k==0?u0:.5f,ub=k==0?.5f:u1;float x=g.hx+(k==0?-w*.25f:w*.25f);float lift=std::fmax(0.f,(k?gait:-gait)*6);imagePart(im,{x,g.jumpZ+bob+lift,g.hz},w*.5f,leg,ua,134.f/220,ub,1,gait*(k?3:-3));}
+ playerLayer=true;for(int k=0;k<2;k++){float ua=k==0?u0:.5f,ub=k==0?.5f:u1;float off=(k==0?-w*.25f:w*.25f);float x=g.hx+off*co;float lift=std::fmax(0.f,(k?gait:-gait)*6);imagePart(im,{x,g.jumpZ+bob+lift,g.hz-off*si},w*.5f,leg,ua,134.f/220,ub,1,gait*(k?3:-3));}
  imagePart(im,{g.hx,g.jumpZ+bob+leg,g.hz+.1f},w,top,u0,0,u1,134.f/220, (g.facing==1?1:g.facing==-1?-1:0)*g.anim.lean*5);
- for(int x=-2800;x<2800;x+=190){if(!visible(x))continue;halo({float(x),99,-105},28,0xFFD99A,.6f);if(x%3==0)halo({float(x),99,600},28,0xFFD99A,.6f);}
+ playerLayer=false;for(int x=-2800;x<2800;x+=190){if(!visible(x))continue;halo({float(x),99,-105},28,0xFFD99A,.6f);if(x%3==0)halo({float(x),99,600},28,0xFFD99A,.6f);}
  for(int i=0;i<3;i++)if(visible(shows[i].x))halo({shows[i].x,115,shows[i].z-44},48,0xFFDF98,.18f);
  if(SDL_UpdateTexture(screenTex,nullptr,frame,RW*4)<0)return false;SDL_Rect dst={0,0,W,H};SDL_RenderCopyEx(r,screenTex,nullptr,&dst,0,nullptr,SDL_FLIP_NONE);Uint32 ms=SDL_GetTicks()-renderStart;if(ms>33){slowFrames++;fastFrames=0;}else if(ms<17){fastFrames++;if(slowFrames>0)slowFrames--;}else{if(slowFrames>0)slowFrames--;fastFrames=0;}return true;
 }
@@ -1218,9 +1251,13 @@ static void hubDraw(SDL_Renderer*r,const State&g){
  for(int i=0;i<10;i++){int x,y;if(park3d::labelPos(portals[i].x,91,portals[i].z,x,y)&&std::fabs(g.hx-portals[i].x)<460){int w=int(std::strlen(names[i]))*6+14;panel(r,x-w/2,y,w,17);center(r,x,y+3,names[i],1,0xFFE4A7);}}
  for(int i=0;i<4;i++){int x,y;if(park3d::labelPos(stalls[i].x,115,stalls[i].z-16,x,y)&&std::fabs(g.hx-stalls[i].x)<500){panel(r,x-55,y,110,17);center(r,x,y+3,i%2?"ALGODAO DOCE":"PIPOCA",1,0xFFF0D3);}}
  for(int i=0;i<6;i++){int x,y;if(park3d::labelPos(switches[i].x,63,switches[i].z,x,y)&&std::fabs(g.hx-switches[i].x)<450){char label[24];std::snprintf(label,sizeof(label),"%s %d",i<3?"LUZ":"SINO",i%3+1);center(r,x,y,label,1,0xFFF1D1);}}
- hud(r,g);minimap(r,g);panel(r,24,90,260,55);txt(r,38,94,g.hx<-1500?"VILA DOS ARTISTAS":g.hx>1500?"FEIRA DE GULOSEIMAS":g.hx<-500?"PARQUE DOS ANIMAIS":g.hx>500?"ALAMEDA DO CIRCO":"PRACA DO CIRCO",2,0xFFDE94);char s[40];std::snprintf(s,sizeof(s),"MISSAO  MOEDAS %d/10",g.quest>10?10:g.quest);txt(r,38,121,s,1,0xFFF2D4);
+ int zoo=nearestAnimal(g);
+ for(int i=0;i<6;i++){int x,y;Spot h=animalHomes[i];if(distance(g.hx-h.x,g.hz-h.z)<700&&park3d::labelPos(h.x,animalHeights[i]+28,h.z,x,y)){panel(r,x-60,y,120,26);center(r,x,y+4,animalNames[i],2,(g.stamps&(1<<i))?0x97FFBE:0xFFF2CD);}}
+ {int x,y;if(park3d::labelPos(0,163,805,x,y)&&y<570){panel(r,x-82,y-10,164,26);center(r,x,y-7,"ZOO DO CIRCO",2,0xFFDC82);}}
+ hud(r,g);minimap(r,g);panel(r,24,90,260,55);txt(r,38,94,g.hz>765?"ZOO DO CIRCO":g.hx<-1500?"VILA DOS ARTISTAS":g.hx>1500?"FEIRA DE GULOSEIMAS":g.hx<-500?"PRACA DO CARROSSEL":g.hx>500?"ALAMEDA DO CIRCO":"PRACA DO CIRCO",2,0xFFDE94);char s[40];std::snprintf(s,sizeof(s),"MISSAO  MOEDAS %d/10",g.quest>10?10:g.quest);if(g.hz>765)std::snprintf(s,sizeof(s),"PASSAPORTE   %d/6",g.stampCount);txt(r,38,121,s,1,0xFFF2D4);
+ if(g.stampTimer){panel(r,395,98,490,40);center(r,640,108,g.stampCount==6?"ZOO COMPLETO   105 MOEDAS":"NOVO CARIMBO   5 MOEDAS",2,0xFFDE94);}
  int sw=nearestSpot(g,switches,6,52),food=nearestSpot(g,stalls,4,60);if(sw>=0||food>=0){panel(r,435,91,410,42);center(r,640,101,sw>=0?"QUADRADO - ATIVAR PUZZLE":"QUADRADO - COMPRAR (5 MOEDAS)",2,0xFFDF96);}else if(p>=0){panel(r,439,91,402,42);center(r,640,101,names[p],2,0xFFDF96);}
- panel(r,24,664,1232,40);center(r,640,672,p>=0?"QUADRADO OU CIRCULO - ENTRAR NA FASE":n>=0?"QUADRADO OU CIRCULO - CONVERSAR":"ANALOGICO - ANDAR/CORRER   X - PULAR   QUADRADO - INTERAGIR",2,0xFFF2CF);
+ panel(r,24,664,1232,40);center(r,640,672,zoo>=0?"QUADRADO - CUMPRIMENTAR O ANIMAL":p>=0?"QUADRADO OU CIRCULO - ENTRAR NA FASE":n>=0?"QUADRADO OU CIRCULO - CONVERSAR":"DIREITO - CAMERA    TRIANGULO - RECENTRAR    R1 - CORRER    X - PULAR",2,0xFFF2CF);
  if(g.parkTimer>0){panel(r,368,139,544,45);const char* msg=g.parkMsg==1?"CERTO! PROCURE O PROXIMO NUMERO":g.parkMsg==2?"ORDEM ERRADA - RECOMECE":g.parkMsg==3?"PUZZLE CONCLUIDO!":g.parkMsg==4?"OBRIGADO PELA COMPRA!":"FALTAM MOEDAS";center(r,640,153,msg,2,0xFFF0D3);}
  if(g.talkNpc>=0&&g.notice>0){int id=g.talkNpc;panel(r,312,148,656,112);actor(r,npcTex[id],*npcImages[id],367,251,85,70,1);txt(r,420,157,npcNames[id],2,0xFFDE79);
   txt(r,420,185,npcTasks[id],2,0xFFF0D2);if(g.questPaid[id])std::snprintf(s,sizeof(s),"MISSAO CUMPRIDA - PREMIO %d",npcRewards[id]);else std::snprintf(s,sizeof(s),"PROGRESSO %d/%d   PREMIO %d",metric(g,id),npcGoals[id],npcRewards[id]);txt(r,420,219,s,1,0xF8E6CF);}
@@ -1316,7 +1353,17 @@ static int selfTest(){
  for(int n=0;n<8;n++){if(n==5)continue;int before=g.coins;talk(g,n);if(!g.questPaid[n]||g.coins!=before+npcRewards[n])return 43;talk(g,n);if(g.coins!=before+npcRewards[n])return 44;}
  g.notice=0;g.talkNpc=-1;g.hvx=g.hvz=0;g.hx=g.agents[5].x;g.hz=g.agents[5].z;update(g,idle);update(g,{0,0,false,true,false});if(g.mode!=2)return 19;
  for(int i=0;i<3;i++){g.tick=28;g.aHeld=false;update(g,{0,0,false,true,false});}if(g.miniHits!=3||!g.miniPaid||g.miniWins!=1)return 20;
- if(END<9000||PC<25||SC<40)return 51;State g2;initActors(g2);g2.hx=g2.animals[0].x;g2.hz=g2.animals[0].z;updateAnimals(g2);if(g2.animals[0].mode!=2)return 52;setupLevel(g2,0);update(g2,{0,5,false,false,false,false,true});if(!g2.crouch||g2.anim.state!=CROUCH)return 53;Uint8 audioBuf[2048];audioCallback(nullptr,audioBuf,sizeof(audioBuf));bool nonzero=false;for(unsigned i=0;i<sizeof(audioBuf);i++)if(audioBuf[i])nonzero=true;if(!nonzero)return 54;State test;setupLevel(test,0);update(test,{5,0,false,false,false});float st=test.px;update(test,idle);if(test.vx!=0||test.px!=st)return 65;test.px=1060;test.py=FLOOR;update(test,idle);if(test.vy>=-20||test.grounded)return 66;setupLevel(test,0);test.px=test.enemies[3].x-140;test.enemies[3].mode=WINDUP;test.enemies[3].timer=1;enemyAI(test,test.enemies[3],3);if(!test.snacks[0].active)return 59;test.px=test.enemies[4].x+5;test.enemies[4].mode=STRIKE;test.enemies[4].timer=10;enemyAI(test,test.enemies[4],4);if(!test.grab)return 60;update(test,{0,0,true,false,false});if(test.grab)return 61;test.bossMode=1;Shot bad={test.bossX,float(FLOOR-40),1,0,true,0,test.bossX};for(int n=0;n<10;n++){test.level=n;if(vulnerable(test,bad))return 62;}initActors(test);test.coins=20;parkInteract(test,1,-1);if(test.parkSteps[0]!=0)return 55;for(int n=0;n<6;n++)parkInteract(test,n,-1);if(test.parkSteps[0]!=3||test.parkSteps[1]!=3||test.coins!=185)return 56;parkInteract(test,-1,0);if(test.coins!=180||test.parkSnack!=1)return 57;for(int n=0;n<1600;n++)updateCrowd(test);bool ate=false;for(int n=0;n<CROWD;n++)if(test.crowd[n].snack)ate=true;if(!ate)return 58;std::puts("PASS: park puzzles, visitor routines, snacks, movement acceleration/braking, eight NPC patrol/greet states, seven one-time quests, enemy chase/attack/defeat, ten boss attack cycles, all phases and minigame");return 0;
+ if(END<9000||PC<25||SC<40)return 51;State g2;initActors(g2);g2.hx=g2.animals[0].x;g2.hz=g2.animals[0].z;updateAnimals(g2);if(g2.animals[0].mode!=2)return 52;setupLevel(g2,0);update(g2,{0,5,false,false,false,false,true});if(!g2.crouch||g2.anim.state!=CROUCH)return 53;Uint8 audioBuf[2048];audioCallback(nullptr,audioBuf,sizeof(audioBuf));bool nonzero=false;for(unsigned i=0;i<sizeof(audioBuf);i++)if(audioBuf[i])nonzero=true;if(!nonzero)return 54;State test;setupLevel(test,0);update(test,{5,0,false,false,false});float st=test.px;update(test,idle);if(test.vx!=0||test.px!=st)return 65;test.px=1060;test.py=FLOOR;update(test,idle);if(test.vy>=-20||test.grounded)return 66;setupLevel(test,0);test.px=test.enemies[3].x-140;test.enemies[3].mode=WINDUP;test.enemies[3].timer=1;enemyAI(test,test.enemies[3],3);if(!test.snacks[0].active)return 59;test.px=test.enemies[4].x+5;test.enemies[4].mode=STRIKE;test.enemies[4].timer=10;enemyAI(test,test.enemies[4],4);if(!test.grab)return 60;update(test,{0,0,true,false,false});if(test.grab)return 61;test.bossMode=1;Shot bad={test.bossX,float(FLOOR-40),1,0,true,0,test.bossX};for(int n=0;n<10;n++){test.level=n;if(vulnerable(test,bad))return 62;}initActors(test);test.coins=20;parkInteract(test,1,-1);if(test.parkSteps[0]!=0)return 55;for(int n=0;n<6;n++)parkInteract(test,n,-1);if(test.parkSteps[0]!=3||test.parkSteps[1]!=3||test.coins!=185)return 56;parkInteract(test,-1,0);if(test.coins!=180||test.parkSnack!=1)return 57;for(int n=0;n<1600;n++)updateCrowd(test);bool ate=false;for(int n=0;n<CROWD;n++)if(test.crowd[n].snack)ate=true;if(!ate)return 58;State z;initActors(z);
+ for(int n=0;n<6;n++){
+  Spot p=animalHomes[n];z.hx=p.x;z.hz=p.z+170;for(int k=0;k<40;k++)update(z,{0,-6,false,false,false,true,false});
+  if(inPen(z.hx,z.hz)||nearestAnimal(z)!=n)return 70;
+  update(z,{0,0,false,true,false});update(z,idle);update(z,{0,0,false,true,false});update(z,idle);
+  if(z.stampCount!=n+1||z.animals[n].mode!=2)return 71;
+ }
+ if(z.coins!=130)return 72;
+ z.yaw=PI/2;z.hx=0;z.hz=700;update(z,{0,-5,false,false,false});if(z.hx>=0)return 73;
+ for(int n=0;n<10;n++){State portal;initActors(portal);portal.hx=portals[n].x;portal.hz=portals[n].z;update(portal,{0,0,false,true,false});if(portal.mode!=1||portal.level!=n)return 74;}
+ std::puts("PASS: zoo, camera, portals, park puzzles, visitor routines, snacks, movement acceleration/braking, eight NPC patrol/greet states, seven one-time quests, enemy chase/attack/defeat, ten boss attack cycles, all phases and minigame");return 0;
 }
 int main(int argc,char**argv){
  if(argc>1&&std::strcmp(argv[1],"--self-test")==0)return selfTest();
@@ -1336,13 +1383,13 @@ int main(int argc,char**argv){
   if(!pad)for(int n=0;n<SDL_NumJoysticks();n++)if(SDL_IsGameController(n)){pad=SDL_GameControllerOpen(n);if(pad)break;}
   if(joy&&!SDL_JoystickGetAttached(joy)){SDL_JoystickClose(joy);joy=nullptr;}if(!pad&&!joy&&SDL_NumJoysticks()>0)joy=SDL_JoystickOpen(0);
   SDL_JoystickUpdate();const Uint8*k=SDL_GetKeyboardState(nullptr);Input in={(k[SDL_SCANCODE_RIGHT]?5:0)-(k[SDL_SCANCODE_LEFT]?5:0),(k[SDL_SCANCODE_DOWN]?5:0)-(k[SDL_SCANCODE_UP]?5:0),bool(k[SDL_SCANCODE_SPACE]),bool(k[SDL_SCANCODE_E]),bool(k[SDL_SCANCODE_ESCAPE]),bool(k[SDL_SCANCODE_LSHIFT]),bool(k[SDL_SCANCODE_LCTRL])};
-  if(pad){int a=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTX),b=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY);if(a>8000||a< -8000)in.x=a/5500;if(b>8000||b< -8000)in.y=b/5500;
+  if(pad){int turn=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTX);if(turn>9000||turn< -9000)in.turn=turn/4500;int a=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTX),b=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY);if(a>8000||a< -8000)in.x=a/5500;if(b>8000||b< -8000)in.y=b/5500;
    if(SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_DPAD_LEFT))in.x=-5;if(SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_DPAD_RIGHT))in.x=5;if(SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_DPAD_UP))in.y=-5;if(SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_DPAD_DOWN))in.y=5;
    in.run|=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);in.crouch|=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_LEFTSHOULDER);in.jump|=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_A);in.action|=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_X)||SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_B);in.back|=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_Y)||SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_START);
   }else if(joy){if(SDL_JoystickNumAxes(joy)>=2){int a=SDL_JoystickGetAxis(joy,0),b=SDL_JoystickGetAxis(joy,1);if(a>6000||a< -6000)in.x=a/5000;if(b>6000||b< -6000)in.y=b/5000;}if(SDL_JoystickNumHats(joy)>0){Uint8 h=SDL_JoystickGetHat(joy,0);if(h&SDL_HAT_LEFT)in.x=-5;if(h&SDL_HAT_RIGHT)in.x=5;if(h&SDL_HAT_UP)in.y=-5;if(h&SDL_HAT_DOWN)in.y=5;}int b=SDL_JoystickNumButtons(joy);
-   if(b>0)in.jump|=SDL_JoystickGetButton(joy,0);if(b>1)in.action|=SDL_JoystickGetButton(joy,1);if(b>2)in.action|=SDL_JoystickGetButton(joy,2);if(b>3)in.back|=SDL_JoystickGetButton(joy,3);
+   if(SDL_JoystickNumAxes(joy)>2){int turn=SDL_JoystickGetAxis(joy,2);if(turn>9000||turn< -9000)in.turn=turn/4500;}if(b>5)in.run=SDL_JoystickGetButton(joy,5);if(b>0)in.jump|=SDL_JoystickGetButton(joy,0);if(b>1)in.action|=SDL_JoystickGetButton(joy,1);if(b>2)in.action|=SDL_JoystickGetButton(joy,2);if(b>3)in.back|=SDL_JoystickGetButton(joy,3);
   }
-  Uint32 current=SDL_GetTicks();acc+=clampi(int(current-last),0,80);last=current;if(smoke){update(g,in);}else{int steps=0;while(acc>=16&&steps++<5){updateWithSound(g,in);acc-=16;}}if(smoke){if(frame>=3&&frame<13){setupLevel(g,frame-3);g.puzzle=3;g.px=BOSS_HOME-130;g.bossMode=frame%4;}if(frame==13)g.mode=2;if(frame==16)running=false;}
+  Uint32 current=SDL_GetTicks();acc+=clampi(int(current-last),0,80);last=current;if(smoke){update(g,in);}else{int steps=0;while(acc>=16&&steps++<5){updateWithSound(g,in);acc-=16;}}if(smoke){if(frame==1){g.hx=g.camera=-550;g.hz=g.cameraZ=1360;g.yaw=.22f;}if(frame==2){g.hx=g.camera=400;g.hz=g.cameraZ=810;g.yaw=3.1f;}if(frame>=3&&frame<13){setupLevel(g,frame-3);g.puzzle=3;g.px=BOSS_HOME-130;g.bossMode=frame%4;}if(frame==13)g.mode=2;if(frame==16)running=false;}
   if(g.mode==0){hubDraw(r,g);if(smoke&&(park3d::meshCount<500||park3d::pixelsCount<1000))return 63;}else if(g.mode==1)phaseDraw(r,g);else miniDraw(r,g);
   SDL_RenderPresent(r);frame++;Uint32 now=SDL_GetTicks();if(now-current<16&&!smoke)SDL_Delay(16-(now-current));
  }

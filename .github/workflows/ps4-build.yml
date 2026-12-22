@@ -1,9 +1,10 @@
-name: PS4 - Compilar demonstracao
+name: PS4 - Compilar Salsicha
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/ps4-build.yml'
+      - 'game/**'
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -39,12 +40,13 @@ jobs:
             echo "Arquivo opcional de direitos ausente; removendo referencia do exemplo"
             sed -i "s@ sce_sys/about/right.sprx@@g" Makefile
           fi
+          cp "$GITHUB_WORKSPACE/game/main.cpp" hello_world/main.cpp
           make
           mkdir -p "$GITHUB_WORKSPACE/output"
           find . -type f -iname '*.pkg' -exec cp {} "$GITHUB_WORKSPACE/output/" \;
           test -n "$(find "$GITHUB_WORKSPACE/output" -name '*.pkg' -print -quit)"
       - uses: actions/upload-artifact@v4
         with:
-          name: PS4-exemplo-tecnico
+          name: Salsicha-PS4-prototipo-nativo
           path: output/*.pkg
           if-no-files-found: error

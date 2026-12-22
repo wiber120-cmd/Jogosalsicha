@@ -1,0 +1,107 @@
+{
+  "title": "Salsicha — O Reino Mágico do Circo",
+  "levels": [
+    {
+      "id": 1,
+      "name": "Malabares",
+      "boss": "Malabarox",
+      "coins": 100
+    },
+    {
+      "id": 2,
+      "name": "Trapézio",
+      "boss": "Rei dos Ares",
+      "coins": 125
+    },
+    {
+      "id": 3,
+      "name": "Equilíbrio",
+      "boss": "Titã do Desequilíbrio",
+      "coins": 150
+    },
+    {
+      "id": 4,
+      "name": "Acrobacias",
+      "boss": "Acrotron",
+      "coins": 175
+    },
+    {
+      "id": 5,
+      "name": "Corda Bamba",
+      "boss": "Aracno Circus",
+      "coins": 200
+    },
+    {
+      "id": 6,
+      "name": "Tecido Aéreo",
+      "boss": "Dragão de Seda",
+      "coins": 225
+    },
+    {
+      "id": 7,
+      "name": "Mágica",
+      "boss": "Mestre Ilusionista",
+      "coins": 250
+    },
+    {
+      "id": 8,
+      "name": "Monociclo",
+      "boss": "Turbo Rodas",
+      "coins": 275
+    },
+    {
+      "id": 9,
+      "name": "Pratos",
+      "boss": "Imperador dos Discos",
+      "coins": 300
+    },
+    {
+      "id": 10,
+      "name": "Grande Espetáculo",
+      "boss": "Senhor das Sombras",
+      "coins": 325
+    }
+  ],
+  "npcs": [
+    "Bilheteira",
+    "Mecânico",
+    "Mágico",
+    "Acrobata",
+    "Malabarista",
+    "Pipoqueiro",
+    "Equilibrista",
+    "Músico",
+    "Guardião"
+  ],
+  "attractions": [
+    "Roda-gigante",
+    "Montanha-russa",
+    "Tiro ao alvo",
+    "Pescaria",
+    "Boca do palhaço",
+    "Martelo de força",
+    "Bate-bate",
+    "Labirinto de espelhos",
+    "Casa mal-assombrada",
+    "Trampolins",
+    "Argolas",
+    "Carrossel"
+  ],
+  "quests": [
+    {
+      "name": "Malabares perdidos",
+      "target": 10,
+      "reward": 150
+    },
+    {
+      "name": "O circo apagado",
+      "target": 5,
+      "reward": 250
+    },
+    {
+      "name": "Monociclo quebrado",
+      "target": 3,
+      "reward": 300
+    }
+  ]
+}

@@ -958,8 +958,9 @@ static void switchDraw(SDL_Renderer*r,const State&g,int n){int x=sx(switches[n].
 // V0.09: independent perspective mesh renderer. All scenery is actual XYZ geometry,
 // with near-plane clipping, inverse-depth buffer, directional lighting and fog.
 namespace park3d {
-constexpr int RW=960,RH=540;
-struct V {float x,y,z;};
+constexpr int MAX_RW=960,MAX_RH=540;
+static int RW=960,RH=540;
+struct V {float x,y,z; V(double X=0,double Y=0,double Z=0):x(float(X)),y(float(Y)),z(float(Z)){} };
 static V add(V a,V b){return {a.x+b.x,a.y+b.y,a.z+b.z};}
 static V sub(V a,V b){return {a.x-b.x,a.y-b.y,a.z-b.z};}
 static V mul(V a,float f){return {a.x*f,a.y*f,a.z*f};}
@@ -970,9 +971,9 @@ struct Q {float x,y,d,u,v;};
 struct Screen {float x,y,iz,u,v;};
 struct Img {int w=0,h=0;unsigned* p=nullptr;};
 static Img chars[3],performers[8],beasts[6],paving,grass;
-static unsigned frame[RW*RH];static float depth[RW*RH];
+static unsigned frame[MAX_RW*MAX_RH];static float depth[MAX_RW*MAX_RH];
 static SDL_Texture* screenTex=nullptr;static V eye={0,0,0};
-static const float cs=.940f,sn=.3412f, focal=660.f;
+static const float cs=.940f,sn=.3412f;static float focal=660.f;static int slowFrames=0,fastFrames=0;
 static int meshCount=0, pixelsCount=0;
 static unsigned mix(unsigned a,unsigned b,float t){t=clampf(t,0,1);return (unsigned((a>>16&255)*(1-t)+(b>>16&255)*t)<<16)|(unsigned((a>>8&255)*(1-t)+(b>>8&255)*t)<<8)|unsigned((a&255)*(1-t)+(b&255)*t);}
 static Q camera(V p,float u=0,float v=0){p=sub(p,eye);return {p.x,p.y*cs-p.z*sn,-p.z*cs-p.y*sn,u,v};}
@@ -1178,7 +1179,7 @@ static void animalHabitat(const State&g,int n){
 }
 
 static bool render(SDL_Renderer*r,const State&g){
- if(!screenTex)screenTex=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,RW,RH);if(!screenTex)return false;
+ Uint32 renderStart=SDL_GetTicks();if((slowFrames>=12&&RW>640)||(fastFrames>=150&&RW<MAX_RW)){if(slowFrames>=12)RW=RW==960?800:640;else RW=RW==640?800:960;RH=RW*9/16;focal=660.f*RW/960.f;slowFrames=fastFrames=0;if(screenTex)SDL_DestroyTexture(screenTex);screenTex=nullptr;}if(!screenTex)screenTex=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,RW,RH);if(!screenTex)return false;
  decodeHero(chars[0],front_palette,front_pixels);decodeHero(chars[1],side_palette,side_pixels);decodeHero(chars[2],back_palette,back_pixels);
  for(int i=0;i<8;i++)decodeImg(performers[i],*npcImages[i]);for(int i=0;i<6;i++)decodeImg(beasts[i],*animalImages[i]);
  eye={g.camera,410,g.cameraZ+930};meshCount=pixelsCount=0;
@@ -1205,7 +1206,7 @@ static bool render(SDL_Renderer*r,const State&g){
  imagePart(im,{g.hx,g.jumpZ+bob+leg,g.hz+.1f},w,top,u0,0,u1,134.f/220, (g.facing==1?1:g.facing==-1?-1:0)*g.anim.lean*5);
  for(int x=-2800;x<2800;x+=190){if(!visible(x))continue;halo({float(x),99,-105},28,0xFFD99A,.6f);if(x%3==0)halo({float(x),99,600},28,0xFFD99A,.6f);}
  for(int i=0;i<3;i++)if(visible(shows[i].x))halo({shows[i].x,115,shows[i].z-44},48,0xFFDF98,.18f);
- if(SDL_UpdateTexture(screenTex,nullptr,frame,RW*4)<0)return false;SDL_Rect dst={0,0,W,H};SDL_RenderCopyEx(r,screenTex,nullptr,&dst,0,nullptr,SDL_FLIP_NONE);return true;
+ if(SDL_UpdateTexture(screenTex,nullptr,frame,RW*4)<0)return false;SDL_Rect dst={0,0,W,H};SDL_RenderCopyEx(r,screenTex,nullptr,&dst,0,nullptr,SDL_FLIP_NONE);Uint32 ms=SDL_GetTicks()-renderStart;if(ms>33){slowFrames++;fastFrames=0;}else if(ms<17){fastFrames++;if(slowFrames>0)slowFrames--;}else{if(slowFrames>0)slowFrames--;fastFrames=0;}return true;
 }
 static bool labelPos(float x,float y,float z,int&X,int&Y){Q c=camera({x,y,z});if(c.d<24)return false;Screen s=project(c);X=int(s.x*W/RW);Y=int(s.y*H/RH);return X>15&&X<W-15&&Y>80&&Y<H-55;}
 static void release(){if(screenTex)SDL_DestroyTexture(screenTex);screenTex=nullptr;for(auto&c:chars){std::free(c.p);c.p=nullptr;}for(auto&c:performers){std::free(c.p);c.p=nullptr;}for(auto&c:beasts){std::free(c.p);c.p=nullptr;}std::free(paving.p);paving.p=nullptr;std::free(grass.p);grass.p=nullptr;}

@@ -8,7 +8,7 @@ int main(){
  if(!r)r=SDL_CreateRenderer(w,-1,SDL_RENDERER_SOFTWARE);
  if(!r){SDL_DestroyWindow(w);SDL_Quit();return 3;}
  SDL_GameController* pad=nullptr;
- int x=640,y=550,score=0; bool running=true;
+ int x=640,y=550,score=0; bool running=true,resetHeld=false;
  Coin coins[10];for(int i=0;i<10;i++)coins[i]={120+i*110,350+(i%2)*130,false};
  while(running){
  SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_CONTROLLERDEVICEADDED&&!pad)pad=SDL_GameControllerOpen(e.cdevice.which);if(e.type==SDL_CONTROLLERDEVICEREMOVED&&pad&&!SDL_GameControllerGetAttached(pad)){SDL_GameControllerClose(pad);pad=nullptr;}}
@@ -16,6 +16,9 @@ int main(){
  const Uint8* k=SDL_GetKeyboardState(nullptr);
  int dx=(k[SDL_SCANCODE_RIGHT]?5:0)-(k[SDL_SCANCODE_LEFT]?5:0),dy=(k[SDL_SCANCODE_DOWN]?5:0)-(k[SDL_SCANCODE_UP]?5:0);
  if(pad){int a=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTX),b=SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY);if(a>8000||a< -8000)dx=a/5500;if(b>8000||b< -8000)dy=b/5500;}
+ bool reset=k[SDL_SCANCODE_R]||(pad&&SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_START));
+ if(reset&&!resetHeld){x=640;y=550;score=0;for(int i=0;i<10;i++)coins[i].taken=false;}
+ resetHeld=reset;
  x+=dx;y+=dy;if(x<20)x=20;if(x>1220)x=1220;if(y<280)y=280;if(y>650)y=650;
  SDL_SetRenderDrawColor(r,25,40,90,255);SDL_RenderClear(r);
  SDL_Rect ground={0,280,1280,440};SDL_SetRenderDrawColor(r,100,65,95,255);SDL_RenderFillRect(r,&ground);
@@ -23,6 +26,7 @@ int main(){
  for(int i=0;i<10;i++){Coin &c=coins[i];if(!c.taken&&x<c.x+35&&x+35>c.x&&y<c.y+35&&y+55>c.y){c.taken=true;score++;}if(!c.taken){SDL_Rect q={c.x,c.y,24,24};SDL_SetRenderDrawColor(r,255,210,30,255);SDL_RenderFillRect(r,&q);}}
  SDL_Rect body={x,y+20,35,45},head={x+5,y,25,25},hat={x-5,y-5,45,9};SDL_SetRenderDrawColor(r,30,90,230,255);SDL_RenderFillRect(r,&body);SDL_SetRenderDrawColor(r,255,220,180,255);SDL_RenderFillRect(r,&head);SDL_SetRenderDrawColor(r,20,20,25,255);SDL_RenderFillRect(r,&hat);
  for(int i=0;i<score;i++){SDL_Rect q={20+i*28,20,22,22};SDL_SetRenderDrawColor(r,255,210,30,255);SDL_RenderFillRect(r,&q);}
+ if(score==10){SDL_Rect win={440,35,400,45};SDL_SetRenderDrawColor(r,40,200,100,255);SDL_RenderFillRect(r,&win);}
  SDL_RenderPresent(r);SDL_Delay(16);
  }
  if(pad)SDL_GameControllerClose(pad);SDL_DestroyRenderer(r);SDL_DestroyWindow(w);SDL_Quit();return 0;

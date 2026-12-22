@@ -28,19 +28,24 @@ jobs:
           test -n "$tool"
           root=$(dirname "$(dirname "$(dirname "$tool")")")
           echo "OO_PS4_TOOLCHAIN=$root" >> "$GITHUB_ENV"
-      - name: Compilar exemplo oficial
+      - name: Compilar prototipo SDL2
         run: |
           set -euxo pipefail
           sample=$(find /tmp/oo-source/samples -type f -iname Makefile | grep -iE 'hello|pad|graphics' | head -n 1)
           test -n "$sample"
-          cd "$OO_PS4_TOOLCHAIN/samples/hello_world"
+          sample=$(find "$OO_PS4_TOOLCHAIN/samples" -type f -iname Makefile | grep -i sdl | head -n 1)
+          test -n "$sample"
+          cd "$(dirname "$sample")"
           ls -la sce_sys/about || true
           cat Makefile
           if [ ! -f sce_sys/about/right.sprx ]; then
             echo "Arquivo opcional de direitos ausente; removendo referencia do exemplo"
             sed -i "s@ sce_sys/about/right.sprx@@g" Makefile
           fi
-          cp "$GITHUB_WORKSPACE/game/main.cpp" hello_world/main.cpp
+          project=$(basename "$PWD")
+          test -d "$project"
+          find "$project" -maxdepth 1 -type f \\( -name "*.cpp" -o -name "*.c" \\) -delete
+          cp "$GITHUB_WORKSPACE/game/main.cpp" "$project/main.cpp"
           make
           mkdir -p "$GITHUB_WORKSPACE/output"
           find . -type f -iname '*.pkg' -exec cp {} "$GITHUB_WORKSPACE/output/" \;

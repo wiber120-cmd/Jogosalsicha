@@ -643,7 +643,7 @@ static const char back_pixels[]=
 "AAAAAAAAAAAAAAAANDQ0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 
-// Salsicha - vertical slice v0.07 - ten long unique stages, animation, sound and expanded park. SDL2 renderer intentionally retains the
+// Salsicha - vertical slice v0.08 - ten long unique stages, animation, sound and expanded park. SDL2 renderer intentionally retains the
 // PS4-tested controller path and uses no external image/font dependencies.
 static const int W=1280,H=720, FLOOR=620, END=9600;
 static const float PI=3.14159265f;
@@ -741,7 +741,7 @@ static void hero(SDL_Renderer*r,int x,int feet,int h,int face,const AnimPose&a){
 struct Input {int x,y;bool jump,action,back,run,crouch;};
 struct Spot {float x,z;};
 struct Platform {int x,y,w;};
-struct Shot {float x,y,v,dy;bool active;};
+struct Shot {float x,y,v,dy;bool active;int kind;float origin;};
 enum AgentMode {WANDER,PERFORM,GREET,TALK};
 struct Agent {float x,z,tx,tz;int mode,wait,face;bool walking;};
 enum EnemyMode {PATROL,CHASE,WINDUP,STRIKE,RECOVER,DEFEATED};
@@ -749,6 +749,11 @@ struct Enemy {float x,y,home;int mode,timer,dir,hp;};
 static const int PC=26,EC=15,SC=40;
 static int puzzleX(int n){return 1700+n*2450;}
 static const int BOSS_HOME=END-360,ARENA=END-950;
+static const int HUB_LIMIT=2650, CROWD=36;
+struct Visitor{float x,z,tx,tz;int mode,wait,face,snack;};
+static const Spot shows[3]={{-1900,170},{0,80},{1900,170}};
+static const Spot stalls[4]={{-2310,390},{-1540,350},{1540,350},{2310,390}};
+static const Spot switches[6]={{-2480,115},{0,340},{2480,115},{-2000,465},{700,430},{2000,465}};
 struct Animal{float x,z,target,phase;int face,wait,mode;};
 static const Spot animalHomes[6]={{-1290,340},{-1110,430},{-820,340},{820,350},{1100,430},{1330,340}};
 static const char* animalNames[6]={"LEAO","GIRAFA","ELEFANTE","MACACO","TIGRE","CAVALO"};
@@ -762,6 +767,7 @@ struct State {
  float bossX=BOSS_HOME,bossY=FLOOR,bossTarget=BOSS_HOME;int bossMode=0,bossTimer=0,bossDir=-1,bossCycle=0;
  Shot shots[8]={},hazards[8]={},snacks[8]={};int grab=0;
  Agent agents[8]={};Enemy enemies[EC]={};Animal animals[6]={};AnimPose anim;float camera=0;bool crouch=false;int animalSound=-1;int talkNpc=-1;
+ Visitor crowd[CROWD]={};int parkSteps[2]={},parkSnack=0,parkMsg=0,parkTimer=0,bossCombo=0;
  int stageCoins=0,totalJumps=0,totalLights=0,totalStageCoins=0,totalWalk=0,miniWins=0,coyote=0,jumpBuffer=0;
  bool won=false,miniPaid=false;
 };
@@ -776,7 +782,14 @@ static bool near(float x,float y,float a,float b,float range){return std::fabs(x
 static float distance(float x,float y){return std::sqrt(x*x+y*y);}
 static int sign(float x){return x<0?-1:1;}
 static void initHub(){for(int i=0;i<10;i++)portals[i]={float(-1250+(i%5)*625),float(i<5?90:240)};for(int i=0;i<20;i++)hubCoins[i]={float(-1350+(i%10)*300),float(312+(i/10)*100)};}
-static void initActors(State&g){for(int n=0;n<8;n++){Spot h=homes[n];Agent&a=g.agents[n];a={h.x,h.z,h.x+(n%2?32.f:-32.f),h.z,WANDER,30+n*13,1,false};}for(int n=0;n<6;n++){Spot h=animalHomes[n];g.animals[n]={h.x,h.z,h.x+32,0,1,25+n*10,0};}}
+static void initActors(State&g){for(int n=0;n<8;n++){Spot h=homes[n];Agent&a=g.agents[n];a={h.x,h.z,h.x+(n%2?32.f:-32.f),h.z,WANDER,30+n*13,1,false};}for(int n=0;n<6;n++){Spot h=animalHomes[n];g.animals[n]={h.x,h.z,h.x+32,0,1,25+n*10,0};}for(int n=0;n<CROWD;n++){Spot h=shows[n%3];g.crowd[n]={h.x+(n/3%4-2)*62.f,h.z+75+(n/12)*52.f,h.x,h.z,0,35+n*5,1,0};}}
+static int nearestSpot(const State&g,const Spot*spots,int count,float radius){int k=-1;for(int n=0;n<count;n++){float d=distance(g.hx-spots[n].x,g.hz-spots[n].z);if(d<radius){radius=d;k=n;}}return k;}
+static void parkInteract(State&g,int sw,int snack){
+ if(sw>=0){int group=sw/3,step=sw%3;if(g.parkSteps[group]>=3){g.parkMsg=3;}else if(step==g.parkSteps[group]){g.parkSteps[group]++;g.parkMsg=1;if(g.parkSteps[group]==3){g.coins+=group?90:75;g.parkMsg=3;}}else{g.parkSteps[group]=0;g.parkMsg=2;}g.parkTimer=140;return;}
+ if(snack>=0){if(g.coins>=5){g.coins-=5;g.parkSnack=1+snack%2;g.parkMsg=4;g.parkTimer=180;}else{g.parkMsg=5;g.parkTimer=120;}}
+}
+static void updateCrowd(State&g){for(int n=0;n<CROWD;n++){Visitor&v=g.crowd[n];Spot show=shows[n%3];Spot stall=stalls[n%4];if(v.mode==0||v.mode==3){if(--v.wait<=0){if(v.mode==0){v.mode=1;v.tx=stall.x+(n%3-1)*26;v.tz=stall.z+32;}else{v.mode=2;v.tx=show.x+(n/3%4-2)*62;v.tz=show.z+75+(n/12)*52;}}}
+ else{float dx=v.tx-v.x,dz=v.tz-v.z,d=distance(dx,dz);if(d<4){if(v.mode==1){v.mode=3;v.snack=1+n%2;v.wait=160+(n%5)*20;}else{v.mode=0;v.snack=0;v.wait=180+(n%8)*26;}}else{v.x+=dx/d*(1.4f+n%3*.2f);v.z+=dz/d*(1.4f+n%3*.2f);v.face=sign(dx);}}}}
 static int nearestAnimal(const State&g){int id=-1;float best=70;for(int n=0;n<6;n++){float d=distance(g.hx-g.animals[n].x,g.hz-g.animals[n].z);if(d<best){best=d;id=n;}}return id;}
 static void updateAnimals(State&g){for(int n=0;n<6;n++){Animal&a=g.animals[n];a.phase+=.07f+(n==3?.07f:0);if(a.phase>2*PI)a.phase-=2*PI;if(distance(g.hx-a.x,g.hz-a.z)<83){a.mode=2;a.face=sign(g.hx-a.x);continue;}if(a.mode==2){a.mode=1;a.wait=50;}if(a.mode==1){if(--a.wait<=0){a.mode=0;a.target=animalHomes[n].x+std::sin(g.tick*.013f+n)*72;}continue;}float d=a.target-a.x;if(std::fabs(d)<2){a.mode=1;a.wait=55+n*9;}else{a.face=sign(d);a.x+=a.face*(n==2?.65f:n==5?1.9f:n==3?1.4f:1.0f);}}}
 static void setAgentTarget(State&g,int n){Agent&a=g.agents[n];Spot h=homes[n];float span=(n==0||n==5?18.f:48.f);a.tx=h.x+std::sin(g.tick*.017f+n*1.75f)*span;a.tz=h.z+std::cos(g.tick*.019f+n*2.f)*(n==0||n==5?7.f:18.f);a.mode=WANDER;}
@@ -799,7 +812,7 @@ static void talk(State&g,int n){
  g.talkNpc=n;g.notice=250;g.noticeKind=3;g.agents[n].mode=TALK;
  if(metric(g,n)>=npcGoals[n]&&!g.questPaid[n]){g.questPaid[n]=true;g.coins+=npcRewards[n];if(n==0)g.questReward=1;g.noticeKind=4;}
 }
-static void setupLevel(State&g,int lev){g.mode=1;g.level=lev;g.hp=3;g.px=72;g.py=FLOOR;g.vx=g.vy=0;g.anim=AnimPose();g.grounded=true;g.coyote=g.jumpBuffer=0;g.stageFace=1;g.stageCoins=0;g.grab=0;g.puzzle=0;g.bossHp=4+lev/3;g.bossX=BOSS_HOME;g.bossY=FLOOR;g.bossTimer=g.bossMode=g.bossCycle=0;g.won=false;g.inv=0;g.cool=0;g.talkNpc=-1;g.notice=0;
+static void setupLevel(State&g,int lev){g.mode=1;g.level=lev;g.hp=3;g.px=72;g.py=FLOOR;g.vx=g.vy=0;g.anim=AnimPose();g.grounded=true;g.coyote=g.jumpBuffer=0;g.stageFace=1;g.stageCoins=0;g.grab=0;g.puzzle=0;g.bossHp=4+lev/3;g.bossX=BOSS_HOME;g.bossY=FLOOR;g.bossTimer=g.bossMode=g.bossCycle=g.bossCombo=0;g.won=false;g.inv=0;g.cool=0;g.talkNpc=-1;g.notice=0;
  for(int i=0;i<8;i++)g.shots[i].active=g.hazards[i].active=g.snacks[i].active=false;
  const int heights[10][5]={{480,440,520,460,500},{470,420,455,400,510},{500,455,495,440,510},{515,470,420,490,440},{490,445,480,430,495},{430,500,455,410,490},{510,425,465,505,440},{500,460,505,470,430},{455,490,420,475,510},{510,450,410,495,440}};
  for(int i=0;i<PC;i++){int width=(lev==4?100:lev==2?115:lev==3?160:135)+((i+lev)%3)*15;platforms[i]=basePlatforms[i]={250+i*325+(i%3)*18,heights[lev][i%5],width};}
@@ -810,7 +823,7 @@ static void movePlatforms(State&g){for(int n=0;n<PC;n++){Platform old=platforms[
  if(g.grounded&&std::fabs(g.py-old.y)<1&&g.px>=old.x-15&&g.px<=old.x+old.w+15){g.px+=p.x-old.x;g.py+=p.y-old.y;}platforms[n]=p;if(n*2+1<SC){coinX[n*2+1]=p.x+p.w/2;coinY[n*2+1]=p.y-37;}}}
 static void hubReturn(State&g){g.mode=0;g.hx=0;g.hz=460;g.hvx=g.hvz=0;g.camera=0;g.anim=AnimPose();g.hp=3;g.jumpZ=g.jumpV=0;g.notice=0;g.talkNpc=-1;}
 static void damage(State&g){if(g.inv||g.won)return;g.hp--;g.inv=85;if(g.hp<=0){g.hp=3;g.px=72;g.py=FLOOR;g.vy=g.vx=0;g.grounded=true;for(int i=0;i<8;i++)g.hazards[i].active=false;g.notice=150;g.noticeKind=2;}}
-static void fire(Shot*pool,float x,float y,float v,float dy=0){for(int i=0;i<8;i++)if(!pool[i].active){pool[i]={x,y,v,dy,true};return;}}
+static void fire(Shot*pool,float x,float y,float v,float dy=0,int kind=0){for(int i=0;i<8;i++)if(!pool[i].active){pool[i]={x,y,v,dy,true,kind,x};return;}}
 static void enemyAI(State&g,Enemy&e,int n){
  if(e.mode==DEFEATED)return;float delta=g.px-e.x,dist=std::fabs(delta);int style=(g.level+n)%5;
  if(e.mode==PATROL){e.x+=e.dir*(1.1f+.25f*style);if(std::fabs(e.x-e.home)>62)e.dir=-e.dir;if(dist<165+20*style){e.mode=CHASE;e.dir=sign(delta);}}
@@ -850,20 +863,23 @@ static void bossAI(State&g){
   if(--g.bossTimer<=0){g.bossMode=3;g.bossTimer=66;g.bossY=FLOOR;}}
  else {g.bossX+=(BOSS_HOME-g.bossX)*.035f;if(--g.bossTimer<=0){g.bossMode=0;g.bossCycle++;}}
 }
-static const char* bossHints[10]={"DESVIE DAS BOLAS E ATAQUE NA PAUSA","PULE E ATAQUE QUANDO POUSAR","DESVIE DA CARGA E ATAQUE POR TRAS","PULE E ATAQUE APOS A ACROBACIA","AGACHE E ATAQUE AS PATAS","ATAQUE ALTO QUANDO O DRAGAO POUSAR","ATAQUE DEPOIS DO TELEPORTE","DESVIE DA CORRIDA E ATAQUE POR TRAS","AGACHE E ATAQUE SOB OS PRATOS","ALTERNE OS ATAQUES NAS PAUSAS"};
-static bool vulnerable(const State&g,const Shot&s){if(g.bossMode!=3)return false;switch(g.level){case 1:case 3:case 5:return s.y<g.bossY-85;case 2:case 7:return sign(s.v)==g.bossDir;case 4:case 8:return s.y>g.bossY-70;case 9:return g.bossCycle%3==0?true:g.bossCycle%3==1?sign(s.v)==g.bossDir:s.y>g.bossY-75;default:return true;}}
+static const char* bossHints[10]={"ATAQUE NA PAUSA DO MALABARISTA","SALTE E ATIRE NO ALTO","PASSE POR TRAS DO TITA","ATIRE DURANTE A DESCIDA DO SALTO","AGACHE E ACERTE AS PATAS","ATAQUE ALTO DE LONGE","ACERTE LOGO APOS TELEPORTE","CORRA E ATIRE APOS A CARGA","AGACHE E ATIRE DE LONGE","ALTERNE NORMAL / SALTO / AGACHADO"};
+static bool vulnerable(const State&g,const Shot&s){
+ if(g.bossMode!=3)return false;float dist=std::fabs(s.origin-g.bossX);
+ switch(g.level){case 0:return s.kind==0;case 1:return s.kind==1&&s.y<g.bossY-85;case 2:return sign(s.v)==g.bossDir;case 3:return s.kind==4;case 4:return s.kind==2;case 5:return s.y<g.bossY-85&&dist>115;case 6:return g.bossTimer>30;case 7:return s.kind==3;case 8:return s.kind==2&&dist>115;case 9:return s.kind==(g.bossCombo%3);default:return false;}
+}
 static void update(State&g,const Input&i){
  g.tick++;bool jump=i.jump&&!g.jHeld,act=i.action&&!g.aHeld,back=i.back&&!g.bHeld;g.jHeld=i.jump;g.aHeld=i.action;g.bHeld=i.back;if(g.notice>0&&--g.notice==0)g.talkNpc=-1;
  if(g.mode==0){
   float len=distance(i.x,i.y),scale=len>6?6.f/len:1.f;
   g.crouch=i.crouch&&g.jumpZ==0;float mul=g.crouch?.38f:i.run?1.25f:1.f;float ax=i.x*scale*1.18f*mul,az=i.y*scale*.93f*mul;g.hvx+=(ax-g.hvx)*.27f;g.hvz+=(az-g.hvz)*.27f;
   if(std::fabs(g.hvx)<.04f)g.hvx=0;if(std::fabs(g.hvz)<.04f)g.hvz=0;
-  float oldX=g.hx,oldZ=g.hz;g.hx=clampf(g.hx+g.hvx,-1450,1450);g.hz=clampf(g.hz+g.hvz,45,465);
+  float oldX=g.hx,oldZ=g.hz;g.hx=clampf(g.hx+g.hvx,-HUB_LIMIT,HUB_LIMIT);g.hz=clampf(g.hz+g.hvz,45,465);
   g.walking=distance(g.hvx,g.hvz)>.2f;g.totalWalk+=int(distance(g.hx-oldX,g.hz-oldZ));if(g.walking){if(std::fabs(g.hvx)>=std::fabs(g.hvz))g.facing=sign(g.hvx);else g.facing=g.hvz<0?2:0;}
   if(jump&&g.jumpZ==0&&!g.crouch){g.jumpV=12.6f;g.totalJumps++;}if(g.jumpV||g.jumpZ){g.jumpZ+=g.jumpV;g.jumpV-=.8f;if(g.jumpZ<=0){g.jumpZ=g.jumpV=0;}}
   for(int n=0;n<20;n++)if(!g.hubTaken[n]&&near(g.hx,g.hz,hubCoins[n].x,hubCoins[n].z,24)){g.hubTaken[n]=true;g.coins++;g.quest++;}
-  g.camera+=(clampf(g.hx,-970,970)-g.camera)*.12f;animate(g.anim,distance(g.hvx,g.hvz),g.jumpZ==0,g.crouch,-g.jumpV);updateAgents(g);updateAnimals(g);
-  if(act){int p=nearestPortal(g),n=nearestNPC(g);if(p>=0){setupLevel(g,p);return;}if(n>=0)talk(g,n);else{int animal=nearestAnimal(g);if(animal>=0)g.animalSound=animal;}}
+  g.camera+=(clampf(g.hx,-HUB_LIMIT+420,HUB_LIMIT-420)-g.camera)*.12f;animate(g.anim,distance(g.hvx,g.hvz),g.jumpZ==0,g.crouch,-g.jumpV);updateAgents(g);updateAnimals(g);updateCrowd(g);if(g.parkTimer>0)--g.parkTimer;
+  if(act){int sw=nearestSpot(g,switches,6,52),food=nearestSpot(g,stalls,4,60);if(sw>=0||food>=0){parkInteract(g,sw,food);return;}int p=nearestPortal(g),n=nearestNPC(g);if(p>=0){setupLevel(g,p);return;}if(n>=0)talk(g,n);else{int animal=nearestAnimal(g);if(animal>=0)g.animalSound=animal;}}
   if(g.talkNpc>=0&&distance(g.hx-g.agents[g.talkNpc].x,g.hz-g.agents[g.talkNpc].z)>110){g.talkNpc=-1;g.notice=0;}
   return;
  }
@@ -880,13 +896,13 @@ static void update(State&g,const Input&i){
  for(int n=0;n<SC;n++)if(!g.stageTaken[n]&&near(g.px,g.py-48,coinX[n],coinY[n],32)){g.stageTaken[n]=true;g.coins++;g.stageCoins++;g.totalStageCoins++;}
  if(act&&g.puzzle<3&&std::fabs(g.px-(puzzleX(g.puzzle)))<62){g.puzzle++;g.totalLights++;g.notice=90;g.noticeKind=1;}
  if(g.puzzle<3&&g.px>ARENA-30)g.px=ARENA-30;
- if(i.action&&!g.cool){fire(g.shots,g.px+g.stageFace*24,g.py-(g.crouch?24:53),13.f*g.stageFace);g.cool=18;}
+ if(i.action&&!g.cool){fire(g.shots,g.px+g.stageFace*24,g.py-(g.crouch?24:53),13.f*g.stageFace,0,g.crouch?2:!g.grounded?(g.vy>0?4:1):std::fabs(g.vx)>7.3f?3:0);g.cool=18;}
  animate(g.anim,std::fabs(g.vx),g.grounded,g.crouch,g.vy);for(int n=0;n<EC;n++)enemyAI(g,g.enemies[n],n);
  bossAI(g);
  for(int n=0;n<8;n++){
   Shot&s=g.shots[n];if(s.active){s.x+=s.v;s.y+=s.dy;if(s.x<0||s.x>END+100)s.active=false;
    else{for(int m=0;m<EC;m++){Enemy&e=g.enemies[m];if(e.mode!=DEFEATED&&near(s.x,s.y,e.x,e.y-30,35)){s.active=false;if(--e.hp<=0){e.mode=DEFEATED;g.coins+=3;}else{e.mode=RECOVER;e.timer=35;}break;}}
-    if(s.active&&g.puzzle==3&&std::fabs(s.x-g.bossX)<74&&s.y>g.bossY-190&&s.y<g.bossY+5){s.active=false;if(vulnerable(g,s)&&--g.bossHp<=0&&!g.won){g.won=true;if(!g.trophies[g.level]){g.trophies[g.level]=true;g.completed++;g.coins+=100+g.level*25;}}}}}
+    if(s.active&&g.puzzle==3&&std::fabs(s.x-g.bossX)<74&&s.y>g.bossY-190&&s.y<g.bossY+5){s.active=false;if(vulnerable(g,s)){g.bossCombo++;if(--g.bossHp<=0&&!g.won){g.won=true;if(!g.trophies[g.level]){g.trophies[g.level]=true;g.completed++;g.coins+=100+g.level*25;}}}}}}
   Shot&pop=g.snacks[n];if(pop.active){pop.x+=pop.v;pop.y+=pop.dy;if(pop.x<0||pop.x>END||pop.y>FLOOR)pop.active=false;else if(near(g.px,g.py-(g.crouch?23:50),pop.x,pop.y,22)){pop.active=false;damage(g);}}Shot&a=g.hazards[n];if(a.active){a.x+=a.v;a.y+=a.dy;if(a.x<ARENA-100||a.x>END+100||a.y>FLOOR+50||a.y<100)a.active=false;else if(near(g.px,g.py-(g.crouch?23:50),a.x,a.y,g.crouch?23:32)){a.active=false;damage(g);}}}
 }
 // Scenic geometry, shaded surfaces and a perspective floor.
@@ -923,26 +939,38 @@ static void drawNPC(SDL_Renderer*r,const State&g,int n,bool selected){
 static void hud(SDL_Renderer*r,const State&g){char s[64];panel(r,24,18,382,61);txt(r,39,24,"SALSICHA",3,0xFFD577);txt(r,41,53,"O REINO MAGICO DO CIRCO",1,0xD8CEE6);panel(r,822,18,434,61);coin(r,848,48,14,g.tick);std::snprintf(s,sizeof(s),"%04d",g.coins);txt(r,870,33,s,3,0xFFE7A7);for(int i=0;i<g.hp;i++)heart(r,1004+i*35,46);star(r,1130,47,16,0xF7C644);std::snprintf(s,sizeof(s),"%d/10",g.completed);txt(r,1150,37,s,2,0xFFDE9D);}
 static void minimap(SDL_Renderer*r,const State&g){int x=1003,y=505,w=248,h=145;panel(r,x,y,w,h);txt(r,x+9,y+5,"MAPA DO PARQUE",2,0xFFD385);int top=y+33;alphaBox(r,x+9,top,w-18,h-43,0x315163,185);
  for(int j=0;j<3;j++)box(r,x+9+j*(w-18)/3,top+4,(w-18)/3-2,h-51,0x393750);
- auto mx=[&](float a){return x+12+int((a+1450)/2900*(w-24));};auto mz=[&](float a){return top+5+int((a-45)/420*(h-52));};
+ auto mx=[&](float a){return x+12+int((a+HUB_LIMIT)/(HUB_LIMIT*2.f)*(w-24));};auto mz=[&](float a){return top+5+int((a-45)/420*(h-52));};
  for(int n=0;n<10;n++)ellipse(r,mx(portals[n].x),mz(portals[n].z),4,4,g.trophies[n]?0x75EBA9:0xF8C761);
  for(int n=0;n<8;n++)ellipse(r,mx(g.agents[n].x),mz(g.agents[n].z),2,2,0xF0E2D4);
  for(int n=0;n<6;n++)ellipse(r,mx(g.animals[n].x),mz(g.animals[n].z),3,3,0xE8AA66);
+ for(int n=0;n<6;n++)ellipse(r,mx(switches[n].x),mz(switches[n].z),3,3,g.parkSteps[n/3]>n%3?0x71EE9A:0xEBA5FF);for(int n=0;n<4;n++)box(r,mx(stalls[n].x)-2,mz(stalls[n].z)-2,5,5,0xFF9BB5);
  int X=mx(g.hx),Y=mz(g.hz);tri(r,X,Y-7,X-5,Y+5,X+5,Y+5,0x5FFCFF);}
+static void visitorDraw(SDL_Renderer*r,const State&g,int n){
+ const Visitor&v=g.crowd[n];int x=sx(v.x,v.z),y=sy(v.z);if(x<-50||x>W+50)return;int h=50+n%5*6;int bob=(v.mode==1||v.mode==2)?int(std::sin(g.tick*.38f+n)*3):0;unsigned c=colors[(n*3+2)%10],skin=n%3==0?0xC08257:n%3==1?0xE9B58B:0xF4D1AB;
+ shadow(r,x,y,14,4);int top=y-h+bob;box(r,x-10,top+22,20,h-33,shade(c,.9f));ellipse(r,x,top+12,11,13,skin);ellipse(r,x,top+4,12,6,n%2?0x5C3929:0x332735);int stride=(v.mode==1||v.mode==2)?int(std::sin(g.tick*.35f+n)*7):0;
+ line(r,x-5,y-12,x-5+stride,y,0x27253D);line(r,x+5,y-12,x+5-stride,y,0x27253D);int hand=v.mode==0?int(std::sin(g.tick*.25f+n)*6):0;line(r,x-9,top+26,x-18,top+32-hand,skin);line(r,x+9,top+26,x+18,top+32-hand,skin);
+ if(v.snack){int yy=top+25-int(std::fabs(std::sin(g.tick*.07f+n))*14);if(v.snack==1){box(r,x+12,yy,10,14,0xE94655);ellipse(r,x+17,yy,6,4,0xFFF6D5);}else{line(r,x+17,yy,x+17,yy+13,0xEACB91);ellipse(r,x+17,yy-3,8,9,0xF5A9DF);}}
+}
+static void stallDraw(SDL_Renderer*r,const State&g,int n){int x=sx(stalls[n].x,stalls[n].z),y=sy(stalls[n].z);if(x<-110||x>W+110)return;unsigned c=n%2?0xCC72B8:0xB13844;shadow(r,x,y,70,9);box(r,x-54,y-55,108,53,c);for(int a=0;a<6;a++)box(r,x-53+a*18,y-55,8,53,0xF2DDB6);box(r,x-58,y-58,116,7,0xF7C36A);ring(r,x-37,y-3,15,0x63434A,5);ring(r,x+37,y-3,15,0x63434A,5);line(r,x-49,y-57,x-49,y-111,0xD9AC6F);line(r,x+49,y-57,x+49,y-111,0xD9AC6F);for(int a=0;a<6;a++)box(r,x-60+a*20,y-111,20,16,a%2?0xFFF0D2:c);for(int a=0;a<5;a++)ellipse(r,x-42+a*21,y-66,9,12,n%2?0xF6B3DF:0xFDF0C3);panel(r,x-60,y-138,120,21);center(r,x,y-134,n%2?"ALGODAO DOCE":"PIPOCA",1,0xFFF0D3);}
+static void showDraw(SDL_Renderer*r,const State&g,int n){int x=sx(shows[n].x,shows[n].z),y=sy(shows[n].z);if(x<-250||x>W+250)return;shadow(r,x,y,137,19);box(r,x-122,y-33,244,33,0x823353);box(r,x-122,y-35,244,7,0xEDD18A);for(int k=0;k<9;k++)ellipse(r,x-108+k*27,y-12,5,5,0xFFE09C);for(int j=0;j<3;j++){int a=(n*2+j+1)%8;int xx=x+(j-1)*70;int yy=y-36-int((j==1?std::fabs(std::sin(g.tick*.07f+n))*34:0));actor(r,npcTex[a],*npcImages[a],xx,yy,93,75,1,std::sin(g.tick*.09f+j)*5);for(int k=0;k<3;k++){float t=g.tick*.07f+k*2*PI/3;ellipse(r,xx+int(std::cos(t)*20),yy-98+int(std::sin(t)*9),4,4,colors[(k+n)%10]);}}panel(r,x-108,y-155,216,24);center(r,x,y-150,n==0?"SHOW DE ACROBATAS":n==1?"ESPETACULO PRINCIPAL":"MALABARES E MAGICA",1,0xFFDF92);}
+static void switchDraw(SDL_Renderer*r,const State&g,int n){int x=sx(switches[n].x,switches[n].z),y=sy(switches[n].z);if(x<-60||x>W+60)return;bool lit=g.parkSteps[n/3]>n%3;unsigned c=lit?0x7BF0AA:0xE1A3FF;shadow(r,x,y,18,5);box(r,x-13,y-40,26,40,0x845A72);ring(r,x,y-40,18,c,5);star(r,x,y-40,12,c);char label[24];std::snprintf(label,sizeof(label),"%s %d",n<3?"LUZ":"SINO",n%3+1);center(r,x,y+8,label,1,0xFFF1D1);}
 static void hubDraw(SDL_Renderer*r,const State&g){
  viewX=g.camera;backdrop(r,hubTex);int p=nearestPortal(g),n=nearestNPC(g);
  // Sort all actors, portals and pickups by ground depth so their silhouettes overlap naturally.
- struct Item{float z;int kind,id;};Item items[48];int count=0;
+ struct Item{float z;int kind,id;};Item items[100];int count=0;
  for(int i=0;i<10;i++)items[count++]={portals[i].z,0,i};
  for(int i=0;i<20;i++)if(!g.hubTaken[i])items[count++]={hubCoins[i].z,1,i};
  for(int i=0;i<8;i++)items[count++]={g.agents[i].z,2,i};items[count++]={g.hz,3,0};for(int a=0;a<6;a++)items[count++]={g.animals[a].z,4,a};
+ for(int i=0;i<CROWD;i++)items[count++]={g.crowd[i].z,5,i};for(int i=0;i<4;i++)items[count++]={stalls[i].z,6,i};for(int i=0;i<3;i++)items[count++]={shows[i].z,7,i};for(int i=0;i<6;i++)items[count++]={switches[i].z,8,i};
  for(int i=1;i<count;i++){Item it=items[i];int j=i-1;while(j>=0&&items[j].z>it.z){items[j+1]=items[j];--j;}items[j+1]=it;}
  for(int i=0;i<count;i++){Item it=items[i];if(it.kind==0){Spot z=portals[it.id];kiosk(r,sx(z.x,z.z),sy(z.z),it.id,g.trophies[it.id],p==it.id,g.tick);}
   else if(it.kind==1){Spot z=hubCoins[it.id];int x=sx(z.x,z.z),y=sy(z.z);shadow(r,x,y,10,4);coin(r,x,y-13-int(std::sin(g.tick*.065f+it.id)*3),12,g.tick);}
   else if(it.kind==2)drawNPC(r,g,it.id,n==it.id&&p<0);else if(it.kind==4){const Animal&a=g.animals[it.id];int x=sx(a.x,a.z),y=sy(a.z);int bob=a.mode==0?int(std::fabs(std::sin(a.phase))*((it.id==3)?13:4)):0;shadow(r,x,y,40,8);actor(r,animalTex[it.id],*animalImages[it.id],x,y-bob,animalHeights[it.id],165,a.face,a.mode==0?std::sin(a.phase)*2:std::sin(a.phase)*.7f);if(a.mode==2)center(r,x,y+9,animalNames[it.id],1,0xFFF0C7);}
-  else {int x=sx(g.hx,g.hz),y=sy(g.hz);shadow(r,x,y,27-int(g.jumpZ/16),7);hero(r,x,y-int(g.jumpZ*.83f),int(105+g.hz*.13f),g.facing,g.anim);}}
- hud(r,g);minimap(r,g);panel(r,24,90,260,55);txt(r,38,94,g.hx<-500?"PARQUE DOS ANIMAIS":g.hx>500?"ALAMEDA DO CIRCO":"PRACA DO CIRCO",2,0xFFDE94);char s[40];std::snprintf(s,sizeof(s),"MISSAO  MOEDAS %d/10",g.quest>10?10:g.quest);txt(r,38,121,s,1,0xFFF2D4);
- if(p>=0){panel(r,439,91,402,42);center(r,640,101,names[p],2,0xFFDF96);}
+  else if(it.kind==5)visitorDraw(r,g,it.id);else if(it.kind==6)stallDraw(r,g,it.id);else if(it.kind==7)showDraw(r,g,it.id);else if(it.kind==8)switchDraw(r,g,it.id);else {int x=sx(g.hx,g.hz),y=sy(g.hz);shadow(r,x,y,27-int(g.jumpZ/16),7);hero(r,x,y-int(g.jumpZ*.83f),int(105+g.hz*.13f),g.facing,g.anim);}}
+ hud(r,g);minimap(r,g);panel(r,24,90,260,55);txt(r,38,94,g.hx<-1500?"VILA DOS ARTISTAS":g.hx>1500?"FEIRA DE GULOSEIMAS":g.hx<-500?"PARQUE DOS ANIMAIS":g.hx>500?"ALAMEDA DO CIRCO":"PRACA DO CIRCO",2,0xFFDE94);char s[40];std::snprintf(s,sizeof(s),"MISSAO  MOEDAS %d/10",g.quest>10?10:g.quest);txt(r,38,121,s,1,0xFFF2D4);
+ int sw=nearestSpot(g,switches,6,52),food=nearestSpot(g,stalls,4,60);if(sw>=0||food>=0){panel(r,435,91,410,42);center(r,640,101,sw>=0?"QUADRADO - ATIVAR PUZZLE":"QUADRADO - COMPRAR (5 MOEDAS)",2,0xFFDF96);}else if(p>=0){panel(r,439,91,402,42);center(r,640,101,names[p],2,0xFFDF96);}
  panel(r,24,664,1232,40);center(r,640,672,p>=0?"QUADRADO OU CIRCULO - ENTRAR NA FASE":n>=0?"QUADRADO OU CIRCULO - CONVERSAR":"ANALOGICO - ANDAR/CORRER   X - PULAR   QUADRADO - INTERAGIR",2,0xFFF2CF);
+ if(g.parkTimer>0){panel(r,368,139,544,45);const char* msg=g.parkMsg==1?"CERTO! PROCURE O PROXIMO NUMERO":g.parkMsg==2?"ORDEM ERRADA - RECOMECE":g.parkMsg==3?"PUZZLE CONCLUIDO!":g.parkMsg==4?"OBRIGADO PELA COMPRA!":"FALTAM MOEDAS";center(r,640,153,msg,2,0xFFF0D3);}
  if(g.talkNpc>=0&&g.notice>0){int id=g.talkNpc;panel(r,312,148,656,112);actor(r,npcTex[id],*npcImages[id],367,251,85,70,1);txt(r,420,157,npcNames[id],2,0xFFDE79);
   txt(r,420,185,npcTasks[id],2,0xFFF0D2);if(g.questPaid[id])std::snprintf(s,sizeof(s),"MISSAO CUMPRIDA - PREMIO %d",npcRewards[id]);else std::snprintf(s,sizeof(s),"PROGRESSO %d/%d   PREMIO %d",metric(g,id),npcGoals[id],npcRewards[id]);txt(r,420,219,s,1,0xF8E6CF);}
 }
@@ -993,7 +1021,7 @@ static void phaseDraw(SDL_Renderer*r,const State&g){
  for(int n=0;n<8;n++){if(g.shots[n].active){int x=int(g.shots[n].x)-cam,y=int(g.shots[n].y);softEllipse(r,x-int(g.shots[n].v),y,17,5,0xFFBC4B,110);star(r,x,y,11,0xFFDE83);}if(g.snacks[n].active){int px=int(g.snacks[n].x)-cam,py=int(g.snacks[n].y);ellipse(r,px,py,8,7,0xFFF2C9);ellipse(r,px-3,py-2,4,4,0xFFE0A0);}if(g.hazards[n].active){int x=int(g.hazards[n].x)-cam,y=int(g.hazards[n].y);softEllipse(r,x,y,20,20,c,92);ellipse(r,x,y,13,13,c);ellipse(r,x-3,y-4,5,5,0xFFDF9C);}}
  int x=int(g.px)-cam;shadow(r,x,FLOOR,24,6);if(!g.inv||(g.tick/5)%2==0)hero(r,x,int(g.py),145,g.stageFace,g.anim);
  hud(r,g);panel(r,24,90,530,61);char s[80];std::snprintf(s,sizeof(s),"FASE %02d - %s",g.level+1,names[g.level]);txt(r,38,94,s,2,0xFFE1A1);std::snprintf(s,sizeof(s),"LUZES %d/3   MOEDAS %d/40",g.puzzle,g.stageCoins);txt(r,38,121,s,2,0xEEE2EE);
- box(r,24,155,530,4,0x513755);box(r,24,155,int(530*g.px/END),4,0xF9CB67);if(g.puzzle==3){panel(r,770,90,486,65);center(r,1013,94,bosses[g.level],2,0xFFE1A2);for(int n=0;n<g.bossHp;n++)box(r,797+n*58,130,51,10,0xE97178);panel(r,770,160,486,30);center(r,1013,167,bossHints[g.level],1,0xFFF0D0);}
+ box(r,24,155,530,4,0x513755);box(r,24,155,int(530*g.px/END),4,0xF9CB67);if(g.puzzle==3){panel(r,770,90,486,65);center(r,1013,94,bosses[g.level],2,0xFFE1A2);for(int n=0;n<4+g.level/3;n++){box(r,797+n*58,130,51,10,0x51374D);if(n<g.bossHp)box(r,797+n*58,130,51,10,0xE97178);}panel(r,770,160,486,30);center(r,1013,167,g.level==9?(g.bossCombo%3==0?"PROXIMO: ATAQUE NORMAL":g.bossCombo%3==1?"PROXIMO: SALTE E ATAQUE":"PROXIMO: AGACHE E ATAQUE"):bossHints[g.level],1,0xFFF0D0);}
  panel(r,24,664,1232,40);center(r,640,672,g.puzzle<3?"X - PULAR   BAIXO - AGACHAR   QUADRADO - LUZES/ATAQUE   TRIANGULO - PRACA":"X - PULAR   SEGURE QUADRADO OU CIRCULO - ESTRELAS   TRIANGULO - PRACA",2,0xFFF0CB);
  if(g.grab){panel(r,423,530,434,32);center(r,640,534,"MACACO! APERTE X PARA ESCAPAR",2,0xFFE1AF);}if(g.notice){panel(r,454,168,372,36);center(r,640,171,g.noticeKind==2?"TENTE NOVAMENTE":"LUZ ATIVADA",2,0xFFDB7C);}
  if(g.won){panel(r,290,240,700,220);center(r,640,265,"ESPETACULO CONCLUIDO!",4,0xFFDE89);for(int i=0;i<3;i++)star(r,570+i*70,345,27,0xFFCA47);center(r,640,395,"QUADRADO OU CIRCULO - VOLTAR A PRACA",2,0xFFFFFF);}
@@ -1028,7 +1056,7 @@ static int selfTest(){
   setupLevel(g,l);for(int n=0;n<3;n++){g.px=puzzleX(n);update(g,idle);update(g,{0,0,false,true,false});if(g.puzzle!=n+1)return 14;}
   g.px=ARENA+150;g.py=FLOOR;g.inv=9999;bossAI(g);if(g.bossMode!=1)return 40;for(int k=0;k<40;k++)bossAI(g);if(g.bossMode!=2)return 41;for(int k=0;k<58;k++)bossAI(g);if(g.bossMode!=3)return 42;
   g.bossX=BOSS_HOME;g.bossY=FLOOR;g.bossTimer=100;for(int n=0;n<8;n++)g.hazards[n].active=false;g.aHeld=false;
-  for(int n=0;n<10&&!g.won;n++){g.shots[0]={g.bossX,float(FLOOR-((l==1||l==3||l==5)?110:40)),float(g.bossDir),0,true};update(g,idle);}if(!g.won||!g.trophies[l])return 15;
+  for(int n=0;n<10&&!g.won;n++){int kind=l==1?1:l==3?4:l==4||l==8?2:l==7?3:l==9?g.bossCombo%3:0;g.shots[0]={g.bossX,float(FLOOR-((l==1||l==5)?110:40)),float(g.bossDir),0,true,kind,g.bossX-180};update(g,idle);}if(!g.won||!g.trophies[l])return 15;
   update(g,{0,0,false,true,false});if(g.mode!=0)return 16;
  }
  if(g.completed!=10)return 17;
@@ -1036,7 +1064,7 @@ static int selfTest(){
  for(int n=0;n<8;n++){if(n==5)continue;int before=g.coins;talk(g,n);if(!g.questPaid[n]||g.coins!=before+npcRewards[n])return 43;talk(g,n);if(g.coins!=before+npcRewards[n])return 44;}
  g.notice=0;g.talkNpc=-1;g.hvx=g.hvz=0;g.hx=g.agents[5].x;g.hz=g.agents[5].z;update(g,idle);update(g,{0,0,false,true,false});if(g.mode!=2)return 19;
  for(int i=0;i<3;i++){g.tick=28;g.aHeld=false;update(g,{0,0,false,true,false});}if(g.miniHits!=3||!g.miniPaid||g.miniWins!=1)return 20;
- if(END<9000||PC<25||SC<40)return 51;State g2;initActors(g2);g2.hx=g2.animals[0].x;g2.hz=g2.animals[0].z;updateAnimals(g2);if(g2.animals[0].mode!=2)return 52;setupLevel(g2,0);update(g2,{0,5,false,false,false,false,true});if(!g2.crouch||g2.anim.state!=CROUCH)return 53;Uint8 audioBuf[2048];audioCallback(nullptr,audioBuf,sizeof(audioBuf));bool nonzero=false;for(unsigned i=0;i<sizeof(audioBuf);i++)if(audioBuf[i])nonzero=true;if(!nonzero)return 54;std::puts("PASS: movement acceleration/braking, eight NPC patrol/greet states, seven one-time quests, enemy chase/attack/defeat, ten boss attack cycles, all phases and minigame");return 0;
+ if(END<9000||PC<25||SC<40)return 51;State g2;initActors(g2);g2.hx=g2.animals[0].x;g2.hz=g2.animals[0].z;updateAnimals(g2);if(g2.animals[0].mode!=2)return 52;setupLevel(g2,0);update(g2,{0,5,false,false,false,false,true});if(!g2.crouch||g2.anim.state!=CROUCH)return 53;Uint8 audioBuf[2048];audioCallback(nullptr,audioBuf,sizeof(audioBuf));bool nonzero=false;for(unsigned i=0;i<sizeof(audioBuf);i++)if(audioBuf[i])nonzero=true;if(!nonzero)return 54;State test;setupLevel(test,0);test.px=test.enemies[3].x-140;test.enemies[3].mode=WINDUP;test.enemies[3].timer=1;enemyAI(test,test.enemies[3],3);if(!test.snacks[0].active)return 59;test.px=test.enemies[4].x+5;test.enemies[4].mode=STRIKE;test.enemies[4].timer=10;enemyAI(test,test.enemies[4],4);if(!test.grab)return 60;update(test,{0,0,true,false,false});if(test.grab)return 61;test.bossMode=1;Shot bad={test.bossX,float(FLOOR-40),1,0,true,0,test.bossX};for(int n=0;n<10;n++){test.level=n;if(vulnerable(test,bad))return 62;}initActors(test);test.coins=20;parkInteract(test,1,-1);if(test.parkSteps[0]!=0)return 55;for(int n=0;n<6;n++)parkInteract(test,n,-1);if(test.parkSteps[0]!=3||test.parkSteps[1]!=3||test.coins!=185)return 56;parkInteract(test,-1,0);if(test.coins!=180||test.parkSnack!=1)return 57;for(int n=0;n<1600;n++)updateCrowd(test);bool ate=false;for(int n=0;n<CROWD;n++)if(test.crowd[n].snack)ate=true;if(!ate)return 58;std::puts("PASS: park puzzles, visitor routines, snacks, movement acceleration/braking, eight NPC patrol/greet states, seven one-time quests, enemy chase/attack/defeat, ten boss attack cycles, all phases and minigame");return 0;
 }
 int main(int argc,char**argv){
  if(argc>1&&std::strcmp(argv[1],"--self-test")==0)return selfTest();

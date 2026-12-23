@@ -1,0 +1,261 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Salsicha • Expresso do Circo</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{--pic:url(data:image/webp;base64,COVERDATA);margin:0;background:#100b1d;color:#fff7dd;font:16px system-ui;overflow:hidden}
+main,#cover,#menu{position:fixed;inset:0;display:grid;place-items:center}
+canvas{width:min(100vw,177.7778dvh)!important;height:auto!important;aspect-ratio:16/9;outline:0}
+#cover{background:linear-gradient(90deg,#13071ced,transparent 64%),linear-gradient(0deg,#10071899,transparent 50%),var(--pic) center/cover;place-items:center start;padding-left:6vw}
+h1,h2{margin:0;font-family:Georgia,serif;color:#ffdd84;text-shadow:0 3px #a32a28,0 6px 20px #250421}
+h1{font-size:clamp(44px,8.5vw,160px);line-height:1;letter-spacing:-.055em}
+h2{font-size:clamp(26px,4vw,52px)}
+.tag{font-size:clamp(10px,1.3vw,20px);letter-spacing:.15em;font-weight:800;margin:12px 0 6vh;text-shadow:0 2px 6px #230b22}
+button{font:700 15px system-ui;color:inherit;background:#211831ed;border:1px solid #ffda858c;border-radius:14px;cursor:pointer;padding:12px 18px;box-shadow:0 3px 8px #12051e44}
+button:hover,button:focus-visible,.held{background:#71354a;border-color:#ffe397}
+button:active{transform:translateY(2px)}button:disabled{opacity:.65}
+.primary{background:linear-gradient(#ffe083,#ffae36);color:#431627;border:2px solid #ffefb5;box-shadow:0 4px #a54a20;padding:13px 29px}
+.primary:hover{background:#ffe59a}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#tools{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:5px}
+#tools button{font-size:13px;padding:8px 12px}
+#menu{background:#13091bd9;backdrop-filter:blur(6px)}
+#sheet{width:min(94vw,720px);padding:clamp(14px,3vw,30px);background:#241831;border:1px solid #bb8860;border-radius:22px;max-height:94dvh;overflow:auto}
+#sheet,#sheet *{touch-action:pan-y}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:18px 0}
+#grid button{text-align:left;font-size:14px;padding:11px 9px}
+#grid b{color:#ffca66;margin-right:8px}
+p{line-height:1.6;font-size:14px;color:#eee1d6}
+#touch{pointer-events:none;position:fixed;inset:0;--s:clamp(44px,min(8vw,15dvh),72px)}
+#touch>*{position:absolute;pointer-events:auto;bottom:max(12px,env(safe-area-inset-bottom))}
+#stick{width:calc(2.25 * var(--s));aspect-ratio:1;left:4%;border:2px solid #ffe6ad9c;background:#1913298c;border-radius:50%;display:grid;place-items:center}
+#nub{width:45%;aspect-ratio:1;border-radius:50%;background:#ffcf73;border:3px solid #fff4c6;box-shadow:0 3px 15px #4d1328}
+#buttons{right:3%;display:grid;grid-template-columns:repeat(3,var(--s));gap:6px}
+#touch button{border-radius:50%;height:var(--s);font-size:clamp(10px,1.5vw,13px);padding:0;background:#1f1536ce}
+#touch button.held{background:#bd5548}
+#touch .gold{color:#381427;background:#ffc758e6}
+#turn{left:3%;bottom:calc(2.25 * var(--s) + 24px);display:flex;gap:12px}
+#turn button{width:var(--s)}
+#tip{display:none}
+@media(orientation:portrait){
+#cover{background-position:55% center;place-items:end center;padding:0 0 12dvh;text-align:center;background-image:linear-gradient(0deg,#13071c 6%,transparent 80%),var(--pic)}
+h1{font-size:18vw}#cover .row{justify-content:center}
+#grid{grid-template-columns:1fr 1fr}
+main{align-items:start;padding-top:12dvh}
+#tip{display:block;position:absolute;top:calc(12dvh + 57vw);color:#ffdf9a;font-size:13px}
+#touch{--s:13vw}#touch>*{bottom:6dvh}#turn{bottom:calc(6dvh + 31vw)}
+}
+@media(max-height:480px){#grid{grid-template-columns:repeat(4,1fr);margin:9px 0}#grid button{font-size:12px;padding:7px}p{margin:6px 0;font-size:12px}#tools button{padding:5px 10px}button{padding:9px 12px}}
+
+#grid button:nth-child(n+24),#grid button:nth-child(22){color:#94ffe1;border-color:#4faeaa;background:#19393d}
+#grid button:hover{background:#803748}
+#grid button:nth-child(1),#grid button:nth-child(23){background:#592d4a}
+#sheet{overscroll-behavior:contain}
+#guide{position:fixed;left:50%;bottom:13%;transform:translateX(-50%);color:#fff3cf;background:#1a102aef;border:1px solid #e5af56;box-shadow:0 5px 20px #17082666;padding:10px 18px;border-radius:26px;font-weight:bold;font-size:clamp(12px,1.2vw,18px);white-space:nowrap;pointer-events:none}
+#guide b{color:#ffda77}
+body.fair [data-key=KeyC],body.fair [data-key=ShiftLeft],body.fair [data-key=Space]{visibility:hidden}
+body.fair [data-key=KeyE]{background:#ffc359;color:#32172e}
+@media(max-width:760px),(max-height:520px){#guide{bottom:auto;top:14%;padding:6px 9px;font-size:11px}}
+@media(orientation:portrait){#guide{top:calc(12dvh + 66vw);bottom:auto}}
+#tabs{margin-top:14px;gap:5px}#tabs button{padding:8px 12px;font-size:13px;border-radius:20px}#tabs .held{background:#ffd07a;color:#321631}
+#grid button{min-height:42px}#grid button b{color:#ffe296}
+@media(max-width:600px){#tabs button{padding:6px 7px;font-size:11px}#grid button{font-size:12px}}
+#tabs{flex-wrap:wrap}#grid button[data-group="4"]{color:#ffe6c2;background:#532434;border-color:#a05454}</style>
+<main><canvas id="game" width="1280" height="720" tabindex="-1"></canvas><div id="tip">Gire o celular para ampliar o jogo</div></main>
+<div hidden id="guide"></div><div id="tools" hidden><button id="pause">Ⅱ Menu</button><button id="audio">♫ Som</button><button id="full" aria-label="Tela cheia">⛶</button></div>
+<div id="touch" hidden><div id="stick"><div id="nub"></div></div><div id="turn"><button data-key="KeyQ">↶</button><button data-key="KeyR">↷</button></div>
+<div id="buttons"><button data-key="KeyV">Voltar</button><button data-key="ShiftLeft">Correr</button><button data-key="KeyC">Baixar</button><span></span><button data-key="KeyE">Ação</button><button class="gold" data-key="Space">Pular</button></div></div>
+<div id="cover"><div><h1>Salsicha</h1><div class="tag">O REINO MÁGICO DO CIRCO</div><div class="row"><button class="primary" disabled id="start">Preparando o circo…</button><button id="choose" disabled>Fases e minijogos</button></div></div></div>
+<div id="menu" hidden><section id="sheet"><h2 id="heading">Escolha seu destino</h2><div id="tabs" class="row"><button data-tab="0">Parque</button><button data-tab="1">Fases 1–10</button><button data-tab="2">Fases 11–20</button><button data-tab="3">Minijogos</button><button data-tab="4">Treino de chefões</button></div><div id="grid"></div>
+<p><b>WASD ou setas</b> para andar · <b>Espaço</b> pula · <b>E</b> interage ou ataca · <b>Shift</b> corre · <b>C</b> agacha · <b>Q/R</b> giram a câmera · <b>V</b> recentra ou volta à praça · <b>Esc</b> pausa.</p>
+<p id="help">Siga a seta verde e encontre 12 bilhetes para abrir o baú no Jardim das Luzes. Use Ação ao lado do trem para viajar. Os pontos azuis são estações. Nas fases, recolha estrelas e acenda as três luzes com Ação. Agache sob as serras suspensas. Espere o peso subir para atravessar. Trocar de destino reinicia a fase atual.</p>
+<div class="row"><button id="resume" class="primary">Continuar</button><button id="mobile">Controles na tela</button></div></section></div>
+<script>
+const el=id=>document.getElementById(id), names=['Praça do circo','Malabares','Trapézio','Equilíbrio','Acrobacias','Corda bamba','Tecido aéreo','Mágica','Monociclo','Pratos','Espetáculo','Canhão','Lira de gelo','Diabolô','Orquestra','Anel de fogo','Pernas de pau','Algodão doce','Carrossel','Navio pirata','Baile real','Tiro ao alvo','Zoológico','Chuva de estrelas','Balões no ar','Rola-Rola','Parque Lunar','Parque Real','Jardim das Luzes','Salto do Barril','Memória Musical','Canhão de Ouro','Cama Elástica','Ritmo do Picadeiro','Alameda dos Jogos']
+let progress=-1;const journal="salsicha-caderneta16";let running=false,entered=false,sound=true,mobile=navigator.maxTouchPoints>0,previous=0,acc=0,medals=0,joy=null,x=0,y=0,padPause=false
+const keys=new Set(),pulse=new Set(),save='salsicha-web12-medals'
+function fail(){el('start').textContent='Reabra no Chrome ou Edge com WebGL ativo'}
+var Module={canvas:el('game'),onAbort:fail,onRuntimeInitialized(){setTimeout(async()=>{try{
+if(Module._boot())return fail()
+// Masks measured on the source sheet, in 1330x665 design coordinates.
+// Only remove neutral cream inside the negative spaces in the costumes.
+function matte(ctx){
+ const W=ctx.canvas.width,H=ctx.canvas.height,mask=document.createElement('canvas')
+ mask.width=W;mask.height=H;const m=mask.getContext('2d');m.scale(W/1330,H/665)
+ for(let path of [
+ 'M155 269L170 227L173 270Z M180 97L192 57L203 65L213 89Z',
+ 'M374 92L418 79L422 104L380 122Z M401 324L389 303L402 280L427 245L420 328Z',
+ 'M620 101L642 84L686 96L676 112L651 126L627 128Z M646 139L672 123L694 150L686 161L660 167Z M650 226L673 229L680 242L650 276Z M697 246L730 180L765 213Z M665 284L680 276L687 323L644 328Z',
+ 'M875 127L892 154L882 174L862 158Z M918 83L968 100L947 129L933 115Z M896 218L917 220L905 297L885 307Z',
+ 'M91 416L126 418L154 426L122 445L110 445Z M191 408L215 389L219 431L192 427Z M135 647L147 620L174 616L180 645Z',
+ 'M383 393L399 391L404 407L384 413Z M460 469L493 462L493 497L460 490Z M403 583L422 523L445 573L428 612Z',
+ 'M570 363L598 363L602 405L585 403Z M607 364L642 351L641 390L654 410L659 418L638 427L619 453L609 425Z M616 474L635 458L635 475L624 486Z M678 411L730 383L721 453L690 424L671 423Z M664 469L674 449L706 454L681 480Z M688 486L705 476L711 508Z M647 610L659 570L664 622L645 642Z',
+ 'M928 396L949 396L946 414L929 410Z M903 569L919 581L905 620L889 613Z',
+ 'M1123 483L1142 454L1156 475L1148 500L1111 497Z M1154 614L1177 551L1187 639L1159 645Z'
+ ])m.fill(new Path2D(path))
+ const a=m.getImageData(0,0,W,H).data,im=ctx.getImageData(0,0,W,H),d=im.data
+ for(let i=0;i<d.length;i+=4)if(a[i+3]&&d[i]>211&&d[i+1]>199&&d[i+2]>178&&d[i]-d[i+1]<27&&d[i+1]-d[i+2]<29)d[i+3]=0
+ ctx.putImageData(im,0,0)
+}
+function sendArt(id,ctx,x,y,w,h,edges,scale){
+ const c=document.createElement('canvas'),cx=c.getContext('2d',{willReadFrequently:true})
+ c.width=w;c.height=h;cx.drawImage(ctx.canvas,x,y,w,h,0,0,w,h)
+ if(edges){
+ const im=cx.getImageData(0,0,w,h),d=im.data,old=d.slice()
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+ let i=(y*w+x)*4;if(!old[i+3])continue
+ let n=0,r=0,g=0,b=0
+ for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++){
+ const j=i+4*(u+v*w);if(old[j+3]>160){n++;r+=old[j];g+=old[j+1];b+=old[j+2]}}
+ if(n===9)continue
+ if(n<=3){d[i+3]=0;continue}
+ const pale=old[i]>205&&old[i+1]>185&&old[i+2]>166
+ d[i+3]*=Math.min(1,(n-3)*.24)*(pale&&id<10?.24:1)
+ d[i]=r/n;d[i+1]=g/n;d[i+2]=b/n
+ }
+ cx.putImageData(im,0,0)
+ }
+ const dst=document.createElement('canvas'),dc=dst.getContext('2d',{willReadFrequently:true})
+ scale=Math.min(scale,2048/w,1152/h);dst.width=Math.round(w*scale);dst.height=Math.round(h*scale)
+ dc.imageSmoothingQuality='high';dc.drawImage(c,0,0,dst.width,dst.height)
+ const ptr=Module._artData()
+ Module.HEAPU8.set(dc.getImageData(0,0,dst.width,dst.height).data,ptr)
+ if(!Module._art(id,dst.width,dst.height))throw Error('Arte '+id)
+}
+await Promise.all(['ARCH_ART','TILE_ART','MIDWAY_ART',''].map(async(src,k)=>{
+ const im=new Image();im.src=src?'data:image/webp;base64,'+src:getComputedStyle(document.body).getPropertyValue('--pic').trim().slice(4,-1).replace(/["']/g,'');await im.decode()
+ const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const ctx=c.getContext('2d');ctx.drawImage(im,0,0)
+ const cols=[4,2,1,1][k],rows=k<2?2:1,w=Math.floor(c.width/cols),h=k===3?392:Math.floor(c.height/rows)
+ for(let i=0;i<cols*rows;i++)sendArt([79,87,91,92][k]+i,ctx,i%cols*w,Math.floor(i/cols)*h,w,h,k===0,k===0?1.25:1)
+}))
+await Promise.all(['NPC_ART','BOSS_ART','PARK_ART'].map(async(src,k)=>{
+const img=new Image();img.src='data:image/webp;base64,'+src;await img.decode()
+const c=document.createElement('canvas');c.width=img.width;c.height=img.height
+const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0)
+if(k===0)matte(ctx)
+for(let i=0;i<10;i++){
+const cols=k===2?2:5,rows=10/cols,j=i%cols,l=Math.floor(i/cols)
+let x=Math.round(j*c.width/cols),y=Math.round(l*c.height/rows),w=Math.round((j+1)*c.width/cols)-x,h=Math.round((l+1)*c.height/rows)-y
+if(k===2){let edges=[0,289,578,865,1156,c.height];x+=4;w-=8;y=edges[l]+5;h=edges[l+1]-y-6}
+else{
+const data=ctx.getImageData(x,y,w,h).data
+let a=w,b=h,d=0,e=0
+for(let v=0;v<h;v++)for(let u=0;u<w;u++)if(data[(v*w+u)*4+3]>120){
+a=Math.min(a,u);b=Math.min(b,v);d=Math.max(d,u);e=Math.max(e,v)}
+x+=a;y+=b;w=d-a+1;h=e-b+1
+}
+sendArt(k*10+i,ctx,x,y,w,h,k!==2,k===2?1.35:1.65)
+}
+}))
+await Promise.all(['OBJ15','SUN15','TENT15','MOON15','FIN15'].map(async(src,k)=>{
+const img=new Image();img.src='data:image/webp;base64,'+src;await img.decode()
+const c=document.createElement('canvas');c.width=img.width;c.height=img.height
+const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0)
+for(let i=0;i<(k===4?6:k?5:16);i++){
+const cols=k===0?4:k===2?1:2,rows=k===0?4:k===2?1:3,j=k===2?0:i%cols,l=k===2?0:Math.floor(i/cols)
+let x=Math.round(j*c.width/cols),y=Math.round(l*c.height/rows),w=Math.round((j+1)*c.width/cols)-x,h=Math.round((l+1)*c.height/rows)-y
+if(k===0){
+const data=ctx.getImageData(x,y,w,h).data
+let a=w,b=h,d=0,e=0
+for(let v=0;v<h;v++)for(let u=0;u<w;u++)if(data[(v*w+u)*4+3]>124){
+a=Math.min(a,u);b=Math.min(b,v);d=Math.max(d,u);e=Math.max(e,v)}
+x+=a;y+=b;w=d-a+1;h=e-b+1
+}else if(k!==2){x+=5;y+=6;w-=10;h-=12}
+sendArt(k===0?30+i:46+(k-1)*5+i,ctx,x,y,w,h,k===0,k===0?1.6:1.2)
+}
+}))
+await Promise.all(['GARDEN_ART','HORIZON_ART'].map(async(src,group)=>{
+ const im=new Image();im.src='data:image/webp;base64,'+src;await im.decode()
+ const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height
+ const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0)
+ const cols=group?2:4,tw=cv.width/cols,th=cv.height/2,pad=group?4:8
+ for(let i=0;i<cols*2;i++){
+ const x=Math.round(i%cols*tw)+pad,y=Math.round(Math.floor(i/cols)*th)+pad,w=Math.floor(tw)-pad*2,h=Math.floor(th)-pad*2
+ sendArt(67+group*8+i,ctx,x,y,w,h,!group,1.25)
+ }
+}))
+try{let rec=JSON.parse(localStorage.getItem(journal)||'{}');Module._passport(rec.tickets|0,rec.opened|0,rec.coins|0)}catch{}
+try{Module._restore(Number(localStorage.getItem(save))&1048575)}catch{}
+medals=Module._medals()
+el('start').textContent='▶  Jogar';el('choose').disabled=el('start').disabled=false
+}catch(err){console.error(err);fail()}},0)}}
+function reset(){keys.clear();pulse.clear();x=y=0;joy=null;el('nub').style.transform='';document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))}
+function resume(id){
+reset();if(id!=null)Module._stage(id)
+entered=true;el('cover').hidden=el('menu').hidden=true;el('touch').hidden=!mobile;el('tools').hidden=false
+el('game').focus();Module._music(+sound);previous=performance.now();acc=1;running=true
+}
+function pause(){
+if(running)Module._music(0)
+el('guide').hidden=true;reset();running=false;el('tools').hidden=el('touch').hidden=true;el('menu').hidden=false
+el('resume').textContent=entered?'Continuar':'Voltar';el('mobile').textContent=mobile?'Ocultar controles':'Mostrar controles'
+el('heading').textContent=entered?'Pausa · '+Module._stats(2)+'/20 fases concluídas':'Escolha seu destino'
+el('grid').replaceChildren();el('sheet').scrollTop=0
+names.forEach((n,i)=>{let b=document.createElement('button');b.innerHTML='<b>'+(i===0?'⌂':i>20?'✦':medals&(1<<(i-1))?'★':String(i).padStart(2,'0'))+'</b>'+n;b.onclick=()=>resume(i-1);b.dataset.group=i===0||i===22||(i>=26&&i<=28)||i===34?0:i<=10?1:i<=20?2:3;el('grid').append(b)})
+'Malabarox|Rei dos Ares|Titã do Equilíbrio|Acrotron|Aracno Circus|Dragão de Seda|Mestre Ilusionista|Turbo Rodas|Imperador dos Discos|Senhor das Sombras|Barão Pólvora|Rainha Glacial|Mestre Giro|Maestro Fole|Flama|Astral|Dona Névoa|Cavaleiro de Ouro|Capitão Coral|Rei da Máscara'.split('|').forEach((n,i)=>{let b=document.createElement('button');b.innerHTML='<b>'+String(i+1).padStart(2,'0')+'</b>'+n;b.dataset.group='4';b.onclick=()=>resume(40+i);el('grid').append(b)})
+tab(Module._stats(22)?4:Module._stats(0)===1?(Module._stats(7)<10?1:2):Module._stats(0)>1?3:0)
+}
+function tab(n){for(let b of document.querySelectorAll('#grid button'))b.hidden=+b.dataset.group!==n;for(let b of document.querySelectorAll('[data-tab]'))b.classList.toggle('held',+b.dataset.tab===n)}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(+b.dataset.tab))
+el('start').onclick=()=>resume();el('choose').onclick=el('pause').onclick=pause
+el('resume').onclick=()=>entered?resume():el('menu').hidden=true
+el('mobile').onclick=()=>{mobile=!mobile;el('mobile').textContent=mobile?'Ocultar controles':'Mostrar controles'}
+el('audio').onclick=()=>{sound=!sound;Module._music(+sound);el('audio').textContent=sound?'♫ Som':'Sem som';el('game').focus()}
+el('full').hidden=!document.fullscreenEnabled
+el('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}el('game').focus()}
+window.addEventListener('blur',()=>{if(running)pause()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause()})
+const down=k=>{keys.add(k);pulse.add(k)}
+window.addEventListener('keydown',e=>{
+if(e.code==='Escape'&&!e.repeat){if(running)pause();else if(!el('menu').hidden)el('resume').click();return}
+if(!running||e.ctrlKey||e.metaKey||e.altKey)return
+e.preventDefault();if(!e.repeat)down(e.code)
+},true)
+window.addEventListener('keyup',e=>keys.delete(e.code),true)
+for(let b of document.querySelectorAll('[data-key]')){
+b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);down(b.dataset.key);b.classList.add('held')}
+b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>{keys.delete(b.dataset.key);b.classList.remove('held')}
+}
+const stick=el('stick')
+function move(e){if(joy!==e.pointerId)return
+let r=stick.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2,d=Math.max(r.width*.3,Math.hypot(a,b))
+x=Math.round(a/d*6);y=Math.round(b/d*6)
+el('nub').style.transform='translate('+a/d*62+'%,'+b/d*62+'%)'}
+stick.onpointerdown=e=>{stick.setPointerCapture(joy=e.pointerId);move(e)}
+stick.onpointermove=move;stick.onpointerup=stick.onlostpointercapture=stick.onpointercancel=e=>{if(joy===e.pointerId){joy=null;x=y=0;el('nub').style.transform=''}}
+const has=(...args)=>args.some(k=>keys.has(k)||pulse.has(k))
+function frame(now){
+requestAnimationFrame(frame)
+if(!entered)return
+let p;try{p=navigator.getGamepads?.()[0]}catch{}
+const btn=i=>!!p?.buttons[i]?.pressed,axis=i=>Math.abs(p?.axes[i])>.22?Math.round(p.axes[i]*6):0
+if(btn(9)&&!padPause){if(running)pause();else resume()}padPause=btn(9)
+if(!running)return
+acc+=Math.min(5,Math.max(0,now-previous)*.06);previous=now
+if(acc<1)return
+let ticks=Math.floor(acc);acc-=ticks
+let dx=x||axis(0)||6*((has('KeyD','ArrowRight')||btn(15))-(has('KeyA','ArrowLeft')||btn(14)))
+let dy=y||axis(1)||6*((has('KeyS','ArrowDown')||btn(13))-(has('KeyW','ArrowUp')||btn(12)))
+let flags=(has('Space')||btn(0))|((has('KeyE','Enter')||btn(1)||btn(2))<<1)|((has('KeyV','Backspace')||btn(3))<<2)|((has('ShiftLeft','ShiftRight')||btn(5))<<3)|((has('KeyC')||btn(4))<<4)
+Module._play(dx,dy,flags,axis(2)||6*(has('KeyR')-has('KeyQ')),ticks);pulse.clear()
+let mode=Module._stats(0),tick=Module._stats(9)
+el('turn').hidden=mode!==0||Module._stats(20)>0
+let keyE=el('buttons').querySelector('[data-key=KeyE]')
+let label=mode===1?'Atirar':mode===3&&Module._stats(10)===0?'Jogar':'Ação'
+if(keyE.textContent!==label)keyE.textContent=label
+document.body.classList.toggle('fair',mode>=2)
+let act=mobile?'Ação':p?'X / B':'E',message=''
+if(mode===0&&tick<345&&Math.abs(Module._stats(3))<50&&Module._stats(4)>365)message=(mobile?'Arraste o direcional':p?'Mova o analógico':'Use WASD ou as setas')+' • <b>'+act+'</b> para interagir'
+if(mode===0&&Module._stats(20)>0)message='Expresso do Circo • '+(mobile?'Voltar':'V')+' para cancelar'
+if(mode===3&&Module._stats(10)===0&&!mobile)message='Aperte <b>'+act+'</b> para começar'
+if(mode===1&&!mobile&&!p&&Module._stats(5)<210)message='<b>Espaço</b> para pular • <b>E</b> para atacar e acender luzes'
+const guide=el('guide');guide.hidden=!message;if(message!==guide.innerHTML)guide.innerHTML=message
+
+let tickets=Module._stats(18),opened=Module._stats(19),coins=Module._stats(1)
+let state=coins*8192+tickets+opened*4096
+if(progress!==state){progress=state;try{localStorage.setItem(journal,JSON.stringify({tickets,opened,coins}))}catch{}}
+let m=Module._medals();if(m!==medals){medals=m;try{localStorage.setItem(save,m)}catch{}}
+}
+requestAnimationFrame(frame)
+</script>
+<script>WASMDATA</script></html>

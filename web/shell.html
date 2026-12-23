@@ -46,18 +46,29 @@ main{align-items:start;padding-top:12dvh}
 #touch{--s:13vw}#touch>*{bottom:6dvh}#turn{bottom:calc(6dvh + 31vw)}
 }
 @media(max-height:480px){#grid{grid-template-columns:repeat(4,1fr);margin:9px 0}#grid button{font-size:12px;padding:7px}p{margin:6px 0;font-size:12px}#tools button{padding:5px 10px}button{padding:9px 12px}}
+
+#grid button:nth-child(n+14),#grid button:nth-child(12){color:#94ffe1;border-color:#4faeaa;background:#19393d}
+#grid button:hover{background:#803748}
+#grid button:nth-child(1),#grid button:nth-child(13){background:#592d4a}
+#sheet{overscroll-behavior:contain}
+#guide{position:fixed;left:50%;bottom:9%;transform:translateX(-50%);color:#fff3cf;background:#1a102aef;border:1px solid #e5af56;box-shadow:0 5px 20px #17082666;padding:10px 18px;border-radius:26px;font-weight:bold;font-size:clamp(12px,1.2vw,18px);white-space:nowrap;pointer-events:none}
+#guide b{color:#ffda77}
+body.fair [data-key=KeyC],body.fair [data-key=ShiftLeft],body.fair [data-key=Space]{visibility:hidden}
+body.fair [data-key=KeyE]{background:#ffc359;color:#32172e}
+@media(max-width:760px),(max-height:520px){#guide{bottom:auto;top:14%;padding:6px 9px;font-size:11px}}
+@media(orientation:portrait){#guide{top:calc(12dvh + 66vw);bottom:auto}}
 </style>
 <main><canvas id="game" width="1280" height="720" tabindex="-1"></canvas><div id="tip">Gire o celular para ampliar o jogo</div></main>
-<div id="tools" hidden><button id="pause">Ⅱ Menu</button><button id="audio">♫ Som</button><button id="full" aria-label="Tela cheia">⛶</button></div>
+<div hidden id="guide"></div><div id="tools" hidden><button id="pause">Ⅱ Menu</button><button id="audio">♫ Som</button><button id="full" aria-label="Tela cheia">⛶</button></div>
 <div id="touch" hidden><div id="stick"><div id="nub"></div></div><div id="turn"><button data-key="KeyQ">↶</button><button data-key="KeyR">↷</button></div>
 <div id="buttons"><button data-key="KeyV">Voltar</button><button data-key="ShiftLeft">Correr</button><button data-key="KeyC">Baixar</button><span></span><button data-key="KeyE">Ação</button><button class="gold" data-key="Space">Pular</button></div></div>
-<div id="cover"><div><h1>Salsicha</h1><div class="tag">O REINO MÁGICO DO CIRCO</div><div class="row"><button class="primary" disabled id="start">Preparando o circo…</button><button id="choose" disabled>Escolher fase</button></div></div></div>
+<div id="cover"><div><h1>Salsicha</h1><div class="tag">O REINO MÁGICO DO CIRCO</div><div class="row"><button class="primary" disabled id="start">Preparando o circo…</button><button id="choose" disabled>Fases e minijogos</button></div></div></div>
 <div id="menu" hidden><section id="sheet"><h2 id="heading">Escolha seu destino</h2><div id="grid"></div>
 <p><b>WASD ou setas</b> para andar · <b>Espaço</b> pula · <b>E</b> interage ou ataca · <b>Shift</b> corre · <b>C</b> agacha · <b>Q/R</b> giram a câmera · <b>V</b> recentra ou volta à praça · <b>Esc</b> pausa.</p>
-<p id="help">Nas fases, ative as três luzes com Ação e derrote o chefão. Trocar de destino reinicia a fase atual.</p>
+<p id="help">Na praça, procure as estrelas do mapa para jogar. Nas fases, use Ação para acender as três luzes e atacar o chefão. Trocar de destino reinicia a fase atual.</p>
 <div class="row"><button id="resume" class="primary">Continuar</button><button id="mobile">Controles na tela</button></div></section></div>
 <script>
-const el=id=>document.getElementById(id), names=['Praça do circo','Malabares','Trapézio','Equilíbrio','Acrobacias','Corda bamba','Tecido aéreo','Mágica','Monociclo','Pratos','Espetáculo','Tiro ao alvo','Zoológico']
+const el=id=>document.getElementById(id), names=['Praça do circo','Malabares','Trapézio','Equilíbrio','Acrobacias','Corda bamba','Tecido aéreo','Mágica','Monociclo','Pratos','Espetáculo','Tiro ao alvo','Zoológico','Chuva de estrelas','Balões no ar','Rola-Rola']
 let running=false,entered=false,sound=true,mobile=navigator.maxTouchPoints>0,previous=0,acc=0,medals=0,joy=null,x=0,y=0,padPause=false
 const keys=new Set(),pulse=new Set(),save='salsicha-web12-medals'
 function fail(){el('start').textContent='Reabra no Chrome ou Edge com WebGL ativo'}
@@ -75,7 +86,7 @@ el('game').focus();Module._music(+sound);previous=performance.now();acc=1;runnin
 }
 function pause(){
 if(running)Module._music(0)
-reset();running=false;el('tools').hidden=el('touch').hidden=true;el('menu').hidden=false
+el('guide').hidden=true;reset();running=false;el('tools').hidden=el('touch').hidden=true;el('menu').hidden=false
 el('resume').textContent=entered?'Continuar':'Voltar';el('mobile').textContent=mobile?'Ocultar controles':'Mostrar controles'
 el('heading').textContent=entered?'Pausa · '+Module._stats(2)+'/10 fases concluídas':'Escolha seu destino'
 el('grid').replaceChildren()
@@ -122,7 +133,15 @@ let dx=x||axis(0)||6*((has('KeyD','ArrowRight')||btn(15))-(has('KeyA','ArrowLeft
 let dy=y||axis(1)||6*((has('KeyS','ArrowDown')||btn(13))-(has('KeyW','ArrowUp')||btn(12)))
 let flags=(has('Space')||btn(0))|((has('KeyE','Enter')||btn(1)||btn(2))<<1)|((has('KeyV','Backspace')||btn(3))<<2)|((has('ShiftLeft','ShiftRight')||btn(5))<<3)|((has('KeyC')||btn(4))<<4)
 Module._play(dx,dy,flags,axis(2)||6*(has('KeyR')-has('KeyQ')),ticks);pulse.clear()
-el('turn').hidden=Module._stats(0)!==0
+let mode=Module._stats(0),tick=Module._stats(9)
+el('turn').hidden=mode!==0
+document.body.classList.toggle('fair',mode>=2)
+let act=mobile?'Ação':p?'X / B':'E',message=''
+if(mode===0&&tick<345&&Math.abs(Module._stats(3))<50&&Module._stats(4)>365)message=(mobile?'Arraste o direcional':p?'Mova o analógico':'Use WASD ou as setas')+' • <b>'+act+'</b> para interagir'
+if(mode===3&&Module._stats(10)===0&&!mobile)message='Aperte <b>'+act+'</b> para começar'
+if(mode===1&&!mobile&&!p&&Module._stats(5)<210)message='<b>Espaço</b> para pular • <b>E</b> para atacar e acender luzes'
+const guide=el('guide');guide.hidden=!message;if(message!==guide.innerHTML)guide.innerHTML=message
+
 let m=Module._medals();if(m!==medals){medals=m;try{localStorage.setItem(save,m)}catch{}}
 }
 requestAnimationFrame(frame)

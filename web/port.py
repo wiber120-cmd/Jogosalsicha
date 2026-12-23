@@ -104,4 +104,133 @@ s=s[:pos]+''' if(g.puzzle<3){
  panel(r,319,661,642,43);center(r,640,671,std::abs(d)<80?"ACAO PARA ACENDER A LUZ":info,2,std::abs(d)<80?0x80FFCB:0xFFDF9A);
  if(std::abs(d)<80){panel(r,434,174,412,41);center(r,640,185,"ACAO PARA ACENDER A LUZ",2,0x80FFCB);}
  }else''' +s[pos:].replace(' panel(r,24,664',' {panel(r,24,664',1).replace('2,0xFFF0CB);','2,0xFFF0CB);}',1)
+def extend(label,values):
+ global s
+ line=next(i for i in s.splitlines() if label+'[10]={' in i)
+ sub(line,line.replace('[10]','[20]').replace('};',','+values+'};'))
+extend('names','"CANHAO","LIRA DE GELO","DIABOLO","ORQUESTRA","ANEL DE FOGO","PERNAS DE PAU","ALGODAO DOCE","CARROSSEL","NAVIO PIRATA","BAILE REAL"')
+extend('bosses','"BARAO POLVORA","RAINHA GLACIAL","MESTRE GIRO","MAESTRO FOLE","FLAMA","ASTRAL","DONA NEVOA","CAVALEIRO DE OURO","CAPITAO CORAL","REI DA MASCARA"')
+extend('colors','0xD93839,0x46AEF4,0x27AC78,0x9A4CEE,0xF46827,0x454CB5,0xD653A4,0xBD843A,0x17A0AD,0xAE2944')
+extend('bossHints','"NA PAUSA ATIRE DE LONGE","NA PAUSA SALTE E ATIRE DE PERTO","NA PAUSA ALTERNE NORMAL E BAIXO","NA PAUSA ATIRE NA DESCIDA DE LONGE","NA PAUSA CORRA E ATIRE DE PERTO","NA PAUSA ATIRE NO ALTO AO DESCER","NA PAUSA ATIRE PERTO DO CHAO","NA PAUSA CORRA E ATIRE DE LONGE","NA PAUSA ATIRE DE PERTO EM PE","NA PAUSA ALTERNE BAIXO E ALTO"')
+for a in ['portals','trophies','bossTex','levelTex','bossImages']:sub(a+'[10]',a+'[20]')
+sub('HUB_LIMIT=2650','HUB_LIMIT=4680')
+sub('for(int j=0;j<6;j++)hubCoins','for(int j=0;j<10;j++)portals[10+j]={float((j<5?-1:1)*(1990+615*(j%5))),float(145+(j%2)*92)};for(int j=0;j<6;j++)hubCoins')
+for line in s.splitlines():
+ if 'portals[' in line and '<10;' in line and 'initHub()' not in line and 'portals[10+j]' not in line:sub(line,line.replace('<10;','<20;'))
+sub('heights[lev][i%5]','heights[lev%10][(i+lev/10*2)%5]')
+sub('g.level==9?(g.bossCycle%3==0?6:g.bossCycle%3==1?7:0):g.level;', '''g.level==9?(g.bossCycle%3==0?6:g.bossCycle%3==1?7:0):g.level;
+ if(g.level>=10){const int combos[10][3]={{0,2,0},{1,5,1},{3,7,4},{8,1,0},{2,4,3},{5,6,8},{6,0,4},{7,3,7},{8,4,2},{6,5,7}};style=combos[g.level-10][g.bossCycle%3];}''')
+sub('5.8f+g.level*.30f','5.8f+(g.level%10)*.30f')
+sub('case 9:return s.kind==(g.bossCombo%3);','''case 9:return s.kind==(g.bossCombo%3);
+ case 10:return dist>190;
+ case 11:return dist<220&&s.kind==1;
+ case 12:return s.kind==(g.bossCombo%2?2:0);
+ case 13:return s.kind==4&&dist>130;
+ case 14:return s.kind==3&&dist<235;
+ case 15:return s.kind==4&&s.y<g.bossY-80;
+ case 16:return s.kind==2&&dist<190;
+ case 17:return s.kind==3&&dist>160;
+ case 18:return s.kind==0&&dist<170;
+ case 19:return s.kind==(g.bossCombo%2?1:2);''')
+sub('4+lev/3','4+lev/4')
+sub('4+g.level/3','4+g.level/4')
+sub('n*58,130,51','n*54,130,47')
+sub('g.level==9?(g.bossCombo','g.level==19?(g.bossCombo%2?"AGORA SALTE E ATIRE":"AGORA AGACHE E ATIRE"):g.level==12?(g.bossCombo%2?"AGORA AGACHE E ATIRE":"AGORA ATIRE EM PE"):g.level==9?(g.bossCombo')
+sub('g.level+1:0,effect','g.level%10+1:0,effect')
+sub('help[g.level]', 'help[g.level%10]')
+sub('if(g.level==1||g.level==9)p.x', 'if(g.level>=10){p.x+=int(54*std::sin(g.tick*.021f+n+g.level));p.y+=int((12+g.level)*std::cos(g.tick*.034f+n));}if(g.level==1||g.level==9)p.x')
+for a in ['g.level==5&&i.jump','g.level==4?-21.f','g.level==7?2.20f','g.level==0?91','g.level==6)&&!g.grab','g.level==6){g.px','g.level==3?-16','g.level==8?58','doubleJump(g.level)']:
+ sub(a,a.replace('g.level','g.level%10'))
+sub('"%d/10",g.completed','"%d/20",g.completed')
+sub('if(id>=0&&id<10)','if(id>=0&&id<20)')
+sub('if(id>=12&&id<15)enterFair(g,id-12);if(id==10)','if(id>=22&&id<25)enterFair(g,id-22);if(id==20)')
+sub('if(id==11){g.hz','if(id==25||id==26){g.hx=g.camera=id==25?-3150:3150;g.hz=g.cameraZ=485;}if(id==21){g.hz')
+sub('i<10;i++)if(g.trophies','i<20;i++)if(g.trophies')
+sub('i<10;i++)if(mask','i<20;i++)if(mask')
+sub('performers[8],beasts','performers[10],beasts')
+sub('},94,a.face','},139,a.face')
+sub('},94,1,std::sin','},139,1,std::sin')
+sub('y+100+std::sin','y+152+std::sin')
+sub('(j-1)*51','(j-1)*80')
+sub('float h=58+n%5*5.f','float h=139')
+sub('V hip={x,h*.36f+bob,z};','''if(performers[8].p){billboard(performers[8+n%2],{x,bob,z},139,v.mode==1?-1:1,swing*3);return;}V hip={x,h*.36f+bob,z};''')
+sub('if(outside({x,40,z},52))','if(outside({x,65,z},100))')
+sub('x=-2800;x<2800','x=-4900;x<4900')
+sub('x=-2600;x<2700','x=-4700;x<4800')
+sub('x=-2700;x<2800','x=-4700;x<4800')
+sub('x=-2400;x<2600','x=-4800;x<4900')
+sub('(x+2400)/600%10','(x+4800)/600%10')
+sub('if(g.mode==1)phaseDraw','if(g.mode==1)phaseDraw')
+sub('wheel(1090,-490,g.tick);','''for(int side=-1;side<=1;side+=2){
+ float m=side*3150.f;
+ wheel(m,-410,g.tick);carousel(m+side*645,-160,g.tick);
+ tent3(m-side*680,-310,247,130,192,side<0?0x276DBD:0xBE3868,g.tick);
+ tent3(m+side*1240,-320,230,130,197,side<0?0x308B77:0xA6334D,g.tick);
+ for(int j=0;j<10;j++){
+ float x=side*(1760+j*302.f),z=460+65*std::sin(g.tick*.013f+j);
+ if(!visible(x))continue;
+ if(performers[8].p)billboard(performers[j],{x,2,z},139,side,std::sin(g.tick*.07f+j)*3);
+ disc({x,1,z},24,10,0x74545B);
+ }
+ if(visible(m,850))for(int j=0;j<36;j++){
+ auto rail=[&](int i){return V{m-850+48*i,200+86*std::sin(i*.34f)+45*std::cos(i*.57f),-180};};
+ V q=rail(j),e=rail(j+1);tube(q,e,5,5,0xFFCD75,6,true);
+ if(j%3==0)tube({q.x,0,q.z},q,5,3,0x8D4453,5);
+ if(j==int(g.tick/6)%36){float t=(g.tick%6)/6.f;cub({q.x+t*48,q.y+(e.y-q.y)*t,q.z},55,24,27,0xEC3461);}}
+ }
+ wheel(1090,-490,g.tick);''')
+line=next(l for l in s.splitlines() if 'Spot p=portals[n];if(!visible' in l)
+sub(line,''' for(int n=0;n<20;n++){Spot p=portals[n];float x=p.x,z=p.z;if(outside({x,98,z},160))continue;
+ unsigned c=g.trophies[n]?0x4BD79C:colors[n];tube({x,0,z},{x,6,z},71,69,0xCE9251,18);
+ disc({x,7,z},62,59,c,18);
+ for(int k=-1;k<=1;k+=2){cub({x+k*55,0,z},15,116,20,c);cub({x+k*55,0,z},26,14,25,0xF9BB61);
+ for(int j=0;j<5;j++)ball({x+k*55,24.f+j*20,z+12},4,4,4,0xFFD073,5,true);}
+ for(int k=0;k<14;k++){float a=k*PI/14,b=a+PI/14;V A={x+55*std::cos(a),116+55*std::sin(a),z},B={x+55*std::cos(b),116+55*std::sin(b),z};tube(A,B,10,10,c,6);A.z+=11;ball(A,4,4,4,0xFFEC99,5,true);}
+ for(int k=-3;k<=3;k++)cub({x+k*19,179,z},19,12,35,k%2?c:0xFFF3CF);
+ ball({x,186,z},12,12,12,0xFFE080,7,true);}''')
+sub('portals[i].x,91,portals[i].z','portals[i].x,188,portals[i].z')
+sub('portals[i].x)<160','portals[i].x)<470')
+sub('int w=int(std::strlen(names[i]))*6+14;panel(r,x-w/2,y,w,17);center(r,x,y+3,names[i],1,0xFFE4A7);','char title[42];std::snprintf(title,sizeof(title),"%02d  %s",i+1,names[i]);int w=int(std::strlen(title))*12+26;panel(r,x-w/2,y,w,34);center(r,x,y+7,title,2,0xFFE4A7);')
+sub('g.hz>765?"ZOO DO CIRCO"', 'g.hx<-1650?"PARQUE LUNAR":g.hx>1650?"PARQUE REAL":g.hz>765?"ZOO DO CIRCO"')
+sub('static Img chars[3]', 'static Img chars[3]')
+sub('int ix=clampi(int(u*(im->w-1)+.5f),0,im->w-1),iy=clampi(int(v*(im->h-1)+.5f),0,im->h-1);unsigned src=im->p[iy*im->w+ix];if((src>>24)<100)continue;col=src&0xffffff;', '''float fx=clampf(u*(im->w-1),0,im->w-1),fy=clampf(v*(im->h-1),0,im->h-1);
+ int ix=int(fx),iy=int(fy),dx=ix+1<im->w,dy=(iy+1<im->h)?im->w:0;
+ const unsigned* a=im->p+iy*im->w+ix;
+ auto blend=[](unsigned c,unsigned d,unsigned t){return ((((c&0xff00ff)*(256-t)+(d&0xff00ff)*t)>>8)&0xff00ff)|((((c>>8&0xff00ff)*(256-t)+(d>>8&0xff00ff)*t))&0xff00ff00);};
+ int tx=int((fx-ix)*256),ty=int((fy-iy)*256);
+ unsigned src=blend(blend(a[0],a[dx],tx),blend(a[dy],a[dy+dx],tx),ty);
+ unsigned alpha=src>>24;if(alpha<32)continue;col=(alpha>=250?src:blend(frame[id],src,alpha))&0xffffff;''')
+sub('static State g;\nextern "C" {','''static State g;
+static unsigned pixels[1024*768];
+static PackedImage custom[10];
+extern "C" {
+EMSCRIPTEN_KEEPALIVE unsigned* artData(){return pixels;}
+EMSCRIPTEN_KEEPALIVE int art(int id,int w,int h){
+ if(w<2||h<2||w>1024||h>768||id<0||id>=30)return 0;
+ for(int j=0;j<w*h;j++){unsigned a=pixels[j];pixels[j]=(a&0xff00ff00)|((a&255)<<16)|((a>>16)&255);}
+ if(id<10){
+ auto& im=park3d::performers[id];im.w=w;im.h=h;im.p=(unsigned*)std::malloc(w*h*4);
+ if(!im.p)return 0;std::memcpy(im.p,pixels,w*h*4);return 1;
+ }
+ SDL_Texture*t=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,w,h);
+ if(!t||SDL_UpdateTexture(t,nullptr,pixels,w*4)<0)return 0;
+ SDL_SetTextureBlendMode(t,SDL_BLENDMODE_BLEND);
+ if(id<20){bossTex[id]=t;custom[id-10]={w,h,nullptr,nullptr};bossImages[id]=&custom[id-10];}
+ else levelTex[id-10]=t;
+ return 1;
+}
+''')
+sub('int style=g.level==9?', 'int style=g.level==9?')
+sub('n<10;n++){State portal','n<20;n++){State portal') if 'n<10;n++){State portal' in s else None
+sub('g.level==1||g.level==5||g.level==9)for(int a=', 'g.level%10==1||g.level%10==5||g.level%10==9)for(int a=')
+sub('if(g.level==4){line(r,x,y,x+p.w','if(g.level%10==4){line(r,x,y,x+p.w')
+sub('else if(g.level==8){line(r,x+p.w','else if(g.level%10==8){line(r,x+p.w')
+sub('if(g.level==2){ellipse(r,x+p.w','if(g.level%10==2){ellipse(r,x+p.w')
+sub('case 15:return g.timer;','case 15:return g.timer;case 16:return g.bossHp;case 17:return g.fair;')
+sub('for(int l=0;l<10;l++){','for(int l=0;l<20;l++){')
+sub('g.completed!=10','g.completed!=20')
+sub('g.bossCombo%3:0;g.shots[0]', '''g.bossCombo%3:0;if(l>=10){int types[]={0,1,g.bossCombo%2?2:0,4,3,4,2,3,0,g.bossCombo%2?1:2};kind=types[l-10];}g.shots[0]''')
+sub('l==1||l==5)?110','l==1||l==5||l==15)?110')
+sub('kind,g.bossX-180','kind,g.bossX-(l==18?125:l==10?210:180)')
+sub('ten boss attack cycles','twenty boss attack cycles')
 Path('game/browser.cpp').write_text(s)

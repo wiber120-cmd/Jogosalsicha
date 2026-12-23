@@ -592,4 +592,312 @@ sub('minimap(r,g);panel(r,24,20','''minimap(r,g);
  panel(r,24,20''')
 sub('ESTRELAS NO MAPA - MINIJOGOS     PORTAIS DOURADOS - FASES     USE ACAO','SIGA A SETA VERDE PARA COLETAR BILHETES     AZUL NO MAPA - TREM')
 sub('static Img dusk,parks[4];','static Img dusk,parks[4];')
+# Boss rehearsal and timing
+sub('int bossMode=0,','bool rehearsal=false;int stagger=0;int bossMode=0,')
+sub('g.mode=1;g.level=lev;', 'g.mode=1;g.rehearsal=false;g.stagger=0;g.level=lev;')
+sub('g.ride=0;g.flashTrip=0;g.mode=0;', 'g.ride=0;g.flashTrip=0;g.rehearsal=false;g.mode=0;')
+sub('if(id>=0&&id<20)setupLevel(g,id);','''if(id>=0&&id<20)setupLevel(g,id);
+ if(id>=40&&id<60){
+ setupLevel(g,id-40);g.rehearsal=true;g.puzzle=3;g.px=ARENA+180;g.follow=g.px-394;
+ for(int i=0;i<EC;i++)g.enemies[i].mode=DEFEATED;
+ }''')
+sub('case 20:return g.ride;', 'case 20:return g.ride;case 21:return g.bossMode;case 22:return g.rehearsal;case 23:return g.bossTimer;')
+sub('g.px=g.checkpoints?', 'g.px=g.rehearsal?ARENA+180:g.checkpoints?')
+sub('if(g.inv)g.inv--;','if(g.stagger)g.stagger--;if(g.inv)g.inv--;')
+sub('g.px=clampf(g.px+g.vx,30,END);','g.px=clampf(g.px+g.vx,g.rehearsal?ARENA+10:30,END);')
+sub('if(!g.stageTaken[n]&&near(g.px','if(!g.rehearsal&&!g.stageTaken[n]&&near(g.px')
+sub('g.bossCombo++;if(--g.bossHp','g.stagger=13;g.bossCombo++;if(--g.bossHp')
+sub('if(!g.trophies[g.level])','if(!g.rehearsal&&!g.trophies[g.level])')
+sub('"ESPETACULO CONCLUIDO!"','g.rehearsal?"TREINO CONCLUIDO!":"ESPETACULO CONCLUIDO!"')
+sub('"LUZES %d/3   ESTRELAS %d/40",g.puzzle,g.stageCoins','g.rehearsal?"TREINO   /   SEM PREMIOS":"LUZES %d/3   ESTRELAS %d/40",g.puzzle,g.stageCoins')
+sub('static Img decor[12];','static Img rivals[20],decor[24];static bool rigPass=false;')
+sub('unsigned alpha=src>>24;if(alpha<32)continue;', '''unsigned alpha=src>>24;if(alpha<32)continue;
+ if(rigPass){frame[id]=src;depth[id]=iz;continue;}''')
+sub('if(id<20){bossTex[id]=t;', '''if(id<20){
+ auto& sheet=park3d::rivals[id];sheet.w=w;sheet.h=h;sheet.p=(unsigned*)std::malloc(w*h*4);
+ if(!sheet.p)return 0;
+ std::memcpy(sheet.p,pixels,w*h*4);bossTex[id]=t;''')
+section('static void bossDraw(SDL_Renderer*r,const State&g,int x){','static void phaseDraw(',r'''
+namespace bossmotion {
+using namespace park3d;
+enum Form {JUGGLE,WING,HEAVY,SPRINT,SPIDER,SERPENT,CAST,RIDE,PLATES,CAPE,CANNON,HOOP,STRING,MUSIC,FIRE,STILT,SUGAR,LANCE,HELM,CROWN};
+struct Rig {float shoulder,hip,reach,step,tempo;};
+static const Rig rig[20]={
+ {.46,.73,.17,.07,.12},{.43,.63,.30,.10,.17},{.33,.58,.19,.07,.094},{.31,.55,.24,.16,.26},
+ {.41,.62,.15,.12,.20},{.28,.64,.17,.14,.14},{.38,.61,.22,.09,.117},{.28,.50,.13,.10,.26},
+ {.46,.69,.13,.08,.16},{.37,.60,.20,.10,.108},{.36,.60,.17,.12,.105},{.43,.63,.20,.12,.154},
+ {.35,.58,.19,.11,.172},{.43,.62,.15,.105,.175},{.34,.58,.23,.13,.19},{.30,.52,.18,.14,.13},
+ {.38,.60,.19,.09,.133},{.40,.63,.18,.12,.101},{.39,.66,.21,.105,.152},{.39,.64,.25,.09,.095}};
+static float soft(float t){t=clampf(t,0,1);return t*t*(3-2*t);}
+static float band(float v,float mid,float size){return 1-soft(std::fabs(v-mid)/size);}
+static SDL_Texture* canvas=nullptr;
+static bool pose(SDL_Renderer*r,const State&g,int x,int y){
+ int n=g.level;Img& im=rivals[n];if(n<10&&!im.p)decodeImg(im,*bossImages[n]);
+ if(!im.p)return false;
+ constexpr int S=352,N=26;
+ if(!canvas){canvas=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,S,S);if(!canvas)return false;SDL_SetTextureBlendMode(canvas,SDL_BLENDMODE_BLEND);}
+ const Rig& b=rig[n];float clock=g.tick*b.tempo,dir=g.bossDir;
+ float load=g.bossMode==1?soft((40-g.bossTimer)/35.f):0;
+ float progress=g.bossMode==2?(58-g.bossTimer)/58.f:0;
+ float launch=g.bossMode==2?soft(progress*7):0;
+ float wind=load+(g.bossMode==2?1-launch:0);
+ float action=g.bossMode==2?launch*soft((1-progress)*3):0;
+ float rest=g.bossMode==3?soft((66-g.bossTimer)/8.f)*soft(g.bossTimer/21.f):0;
+ float recoil=g.stagger?std::sin(PI*g.stagger/14.f):0;
+ float glide=clampf((FLOOR-y)/100.f,0,1),breath=std::sin(clock*.58f);
+ float power=(n==HEAVY||n==CANNON||n==LANCE)?1.23f:1.f;
+ float h=std::fmin(212.f,244.f*im.h/im.w),w=h*im.w/im.h;
+ float step=std::sin(clock*1.48f),lean=dir*(.113f*action-.063f*wind-.108f*recoil+.026f*rest);
+ float squish=(wind*.076f+rest*.072f-.037f*action)*power;
+ float sway=.013f*std::sin(clock)+.012f*step*action;
+ Q mesh[N+1][N+1];int saveW=RW,saveH=RH;RW=RH=S;
+ std::memset(frame,0,S*S*sizeof(unsigned));std::memset(depth,0,S*S*sizeof(float));rigPass=true;
+ for(int j=0;j<=N;j++)for(int i=0;i<=N;i++){
+ float u=float(i)/N,v=float(j)/N,side=clampf((u-.5f)*10,-1,1),outer=soft((std::fabs(u-.5f)-.09f)/.32f);
+ float torso=1-soft((v-b.hip)*3),leg=soft((v-b.hip)/(1-b.hip));
+ float knee=band(v,(1+b.hip)*.5f,.23f),arm=outer*band(v,b.shoulder,.34f);
+ float head=1-soft((v-b.shoulder+.13f)/.2f),front=side*dir;
+ float ax=u-.5f,ay=v-1;
+ float dx=(lean+sway)*(.96f-v)*torso,dy=(1-v)*(squish+.012f*breath);
+ dx+=head*dir*.019f*(breath+action-wind);dy+=head*.024f*recoil;
+ float wave=std::sin(clock+front*1.3f),elbow=band(std::fabs(ax),.31f,.16f)*arm;
+ dx+=dir*arm*b.reach*(.48f*action-.23f*wind+.12f*wave);
+ dy+=arm*b.reach*(.17f*wave+.37f*rest-.43f*wind-.22f*action)-.018f*elbow;
+ float travel=action*(1-glide);
+ dx+=side*leg*b.step*(step*travel+.38f*glide)+dir*knee*b.step*(.24f*wind+.4f*glide+.12f*travel);
+ dy-=leg*b.step*(.5f*travel*std::fmax(0.f,side*std::cos(clock*1.48f))+.58f*glide);
+ switch(n){
+ case JUGGLE:dy+=.049f*wave*(arm+outer*head);break;
+ case WING:case HOOP:dy+=outer*.085f*std::sin(clock)*(1-v);dx+=outer*side*.047f*std::cos(clock);break;
+ case HEAVY:case CANNON:dx+=dir*.058f*(action-recoil)*torso;dy+=.046f*arm*wind;break;
+ case SPRINT:case STILT:dy-=.033f*std::fabs(step)*travel*torso;break;
+ case SPIDER:dx+=outer*.046f*std::sin(clock+v*11);dy+=outer*.053f*std::sin(clock+u*19);break;
+ case SERPENT:dx+=.082f*std::sin(clock+v*7)*(.5f+v);dy+=.034f*std::cos(clock+u*6)*v;break;
+ case RIDE:dx*=1-leg;dy*=1-leg;dx+=.037f*std::sin(clock)*(1-v);break;
+ case MUSIC:dx+=arm*side*.076f*std::sin(clock);break;
+ case STRING:case PLATES:dy+=outer*.046f*wave;dx+=arm*.038f*step;break;
+ case FIRE:case SUGAR:dy+=outer*.039f*std::cos(clock+u*11);break;
+ case CAST:case CAPE:case CROWN:dx+=.039f*std::sin(clock+v*6)*outer*v;break;
+ case LANCE:case HELM:dx+=dir*.045f*action*arm;dy+=.04f*arm*front*wave;break;}
+ float px=ax*w+dx*h,py=ay*h+dy*h;
+ mesh[j][i]={px,45-py-S*.5f,focal,dir<0?1-u:u,v};
+ }
+ for(int j=0;j<N;j++)for(int i=0;i<N;i++){
+ auto a=mesh[j][i],b1=mesh[j][i+1],c=mesh[j+1][i+1],d=mesh[j+1][i];
+ raster(a,b1,c,0,&im);raster(a,c,d,0,&im);}
+ rigPass=false;RW=saveW;RH=saveH;
+ if(SDL_UpdateTexture(canvas,nullptr,frame,S*4)<0)return false;
+ SDL_Rect dst={x-S/2,y-S+45,S,S};
+ return SDL_RenderCopyEx(r,canvas,nullptr,&dst,0,nullptr,SDL_FLIP_NONE)==0;
+}
+}
+static void bossDraw(SDL_Renderer*r,const State&g,int x){
+ int y=int(g.bossY);float airborne=clampf((FLOOR-y)/200.f,0,1);
+ shadow(r,x,FLOOR,int(72-30*airborne),10);
+ if(g.bossMode==1||g.bossMode==3){
+ bool opening=g.bossMode==3;unsigned c=opening?0x72FFE4:0xFF7841;
+ softEllipse(r,x,FLOOR-6,94,14,c,128);
+ for(int i=0;i<14;i++){float t=g.tick*.062f+i*.449f;ellipse(r,x+int(std::cos(t)*90),FLOOR-8+int(std::sin(t)*12),3,3,c);}
+ if(y>365){panel(r,x-102,y-268,204,34);center(r,x,y-260,opening?"ATAQUE AGORA":"PREPARANDO",2,c);
+ box(r,x-96,y-238,192*g.bossTimer/(opening?66:40),3,c);}
+ }
+ if(!bossmotion::pose(r,g,x,y)&&bossTex[g.level])actor(r,bossTex[g.level],*bossImages[g.level],x,y,200,243,g.bossDir);
+ if(g.stagger){float p=(13-g.stagger)/13.f;for(int j=0;j<7;j++){
+ float a=j*.8976f;star(r,x+int((70+p*53)*std::cos(a)),y-98+int((67+p*47)*std::sin(a)),int(3+g.stagger*.5f),0xFFDB7C);}}
+}
+''')
+# The midway sits between the palace stop and the garden walk.
+sub('float cart=640;', 'float cart=640,bx=640,by=310,svx=4,svy=3;int lane=1,axis=0,shot=0,miss=0;')
+section('static const Spot fairs[]=', 'static void enterFair(', '''static const Spot fairs[]={{1770,1190},{2100,1190},{2430,1190},{2760,1190},{3090,1190},{3420,1190},{3750,1190},{4080,1190},{4410,1190}};
+static const char* titles[]={"CHUVA DE ESTRELAS","BALOES NO AR","ROLA-ROLA","SALTO DO BARRIL","MEMORIA MUSICAL","CANHAO DE OURO","CAMA ELASTICA","RITMO DO PICADEIRO","TIRO AO ALVO"};
+static const char* rules[]={"MOVA A CESTA PARA PEGAR 6 DAS 9 ESTRELAS","USE ACAO QUANDO A MIRA PASSAR NO BALAO   5 DE 8","USE ESQUERDA E DIREITA PARA EQUILIBRAR POR 10 S","ACAO PARA SALTAR   PASSE POR 6 DOS 8 BARRIS","MEMORIZE AS LUZES   MUDE COM AS SETAS E CONFIRME COM ACAO","SEGURE ACAO E SOLTE PARA LANCAR   ACERTE 3 DE 6","MOVA A REDE PARA REBATER A BOLA 8 VEZES","USE ACAO QUANDO A NOTA PASSAR NO ARO   ACERTE 8 DE 12"};
+static const unsigned neon[]={0x78FADA,0xFF93C0,0xFFCC5A,0xFFAD65,0x9CEFFF,0xFFCD64,0xA7FFA4,0xFF9EEA,0x9DBEFF};
+static int booth(const State&g){return nearestSpot(g,fairs,9,93);}
+static int note(const State&g,int k){return (g.seed/(1+k)+k*k*5+g.seed*(k+1))%3;}
+static int target(const State&g){return 664+(g.seed+g.tries*173)%344;}
+static int period(int n){return 110-4*n;}
+static int beat(int n){return 76+n*49+((n%4)==3?12:0);}
+static void prop(SDL_Renderer*,int,int,int,int,int,double,bool);
+''')
+sub('g.mode=3;g.fair=id;', '''if(id==8){talk(g,5);return;}
+ g.bx=640;g.by=310;g.svx=4;g.svy=3;g.lane=1;g.axis=g.shot=g.miss=0;
+ g.mode=3;g.fair=id;''')
+sub('if(!g.round){if(act)g.round=1;return;}','''if(!g.round){if(act){g.round=1;g.flash=0;}return;}''')
+sub(' }else{\n  g.cart+=i.x*.99f',''' }else if(g.fair==3){
+  if(act&&!g.shot)g.shot=43;
+  if(g.shot)g.shot--;
+  int len=period(g.tries);
+  if(g.timer==len){if(g.shot>=7&&g.shot<=36){g.points++;g.flash=18;}else g.miss=15;}
+  if(g.miss)g.miss--;
+  if(g.timer>=len+17){g.timer=0;g.tries++;}
+  win=g.points>=6;end=g.tries>=8;
+ }else if(g.fair==4){
+  int seq=g.points+3;
+  int axis=i.x>2?1:i.x< -2?-1:0;
+  if(g.timer>seq*39+20){
+   if(!g.axis&&axis)g.lane=(g.lane+axis+3)%3;
+   if(act){
+    if(g.lane==note(g,g.shot)){g.flash=10;g.shot++;if(g.shot==seq){g.points++;g.timer=g.shot=0;g.lane=1;}}
+    else{g.timer=g.shot=0;g.tries++;g.miss=18;}
+   }
+  }
+  if(g.miss)g.miss--;
+  g.axis=axis;win=g.points>=3;end=g.tries>=3;
+ }else if(g.fair==5){
+  if(!g.shot){
+   if(i.action)g.axis=1;
+   if(g.axis&&i.action)g.cart=clampf(g.cart+9,0,770);
+   else if(g.axis){g.shot=1;g.axis=0;}
+   else g.cart=0;
+  }else if(++g.shot>=46){
+   if(std::fabs(310+g.cart-target(g))<=66){g.points++;g.flash=22;}
+   g.shot=0;g.cart=0;g.tries++;
+  }
+  win=g.points>=3;end=g.tries>=6;
+ }else if(g.fair==6){
+  g.cart=clampf(g.cart+1.58f*i.x,262,1018);
+  g.bx+=g.svx;g.by+=g.svy;
+  if(g.bx<=190||g.bx>=1090)g.svx=-g.svx;
+  if(g.by<289)g.svy=std::fabs(g.svy);
+  if(g.by>=504&&g.svy>0){
+   if(std::fabs(g.bx-g.cart)<=96){
+    g.flash=12;g.points++;g.svy=-(3.1f+g.points*.32f);
+    g.svx=clampf(g.svx*.77f+(g.bx-g.cart)*.043f,-6,6);if(std::fabs(g.svx)<1)g.svx=2;
+   }else{g.tries++;g.by=300;g.bx=640;g.svx=g.tries%2?-4:4;g.svy=3;g.cart=640;}
+  }
+  win=g.points>=8;end=g.tries>=3;
+ }else if(g.fair==7){
+  int delta=g.timer-beat(g.tries);
+  if(act&&std::abs(delta)<=9){g.flash=14;g.points++;g.tries++;}
+  else if(delta>9){g.miss=10;g.tries++;}
+  if(g.miss)g.miss--;
+  win=g.points>=8;end=g.tries>=12;
+ }else{
+  g.cart+=i.x*.99f''')
+sub('levelTex[1+g.fair*3]', 'levelTex[(1+g.fair*3)%20]')
+sub('int x=mark(g),y=266+(g.timer%96)*3;', '''int x=mark(g),y=266+(g.timer%96)*3;
+ if(g.fair>=3){
+  char summary[72];unsigned gold=0xFFDA78;
+  auto sprite=[&](int id,int x,int y,int w,int h,float rot=0){prop(r,id,x,y,w,h,rot,false);};
+  if(g.fair==3){
+   int h=int(146*std::sin(PI*g.shot/43));int xx=350+int(705.f*(1-g.timer/float(period(g.tries))));
+   box(r,180,516,920,7,g.miss?0xFF4838:gold);shadow(r,350,515,40,6);hero(r,350,516-h,127,1,g.anim);
+   sprite(7,xx,475,82,82,-g.timer*6);tri(r,420,528,442,528,431,545,c);
+   std::snprintf(summary,72,"SALTOS %d/6    BARRIS %d/8",g.points,g.tries);
+  }else if(g.fair==4){
+   int k=(g.timer-1)/39;bool watch=g.timer<=(3+g.points)*39+20;
+   for(int j=0;j<3;j++){
+    int xx=399+j*241;bool glow=watch?(k<3+g.points&&g.timer%39<28&&note(g,k)==j):g.lane==j;
+    ellipse(r,xx,416,86,86,glow?gold:0x422C54);ellipse(r,xx,416,79,79,glow?neon[j]:0x26173F);
+    sprite(j==0?5:j==1?14:15,xx,411,85,88);
+    if(!watch&&j==g.lane)tri(r,xx-15,304,xx+15,304,xx,325,c);
+   }
+   std::snprintf(summary,72,"%s   SERIE %d/3    ERROS %d/3",watch?"OBSERVE":"SUA VEZ",g.points+1,g.tries);
+   for(int j=0;j<3+g.points;j++)ellipse(r,640+(j-1)*36-g.points*18,544,8,8,j<g.shot?c:0x624775);
+  }else if(g.fair==5){
+   int t=target(g);box(r,270,535,830,4,0x896C66);box(r,t-66,519,132,18,c);
+   sprite(7,267,477,100,84,-35);box(r,310,543,int(g.cart),8,gold);
+   float a=g.shot/46.f;int xx=310+int(g.cart*a);
+   sprite(5,xx,494-int(180*std::sin(a*PI)),43,43,360*a);
+   if(!g.shot)line(r,310+int(g.cart),492,310+int(g.cart),560,gold);
+   std::snprintf(summary,72,"ACERTOS %d/3    LANCAMENTOS %d/6",g.points,g.tries);
+  }else if(g.fair==6){
+   box(r,175,268,930,3,c);box(r,175,268,3,280,c);box(r,1102,268,3,280,c);
+   ellipse(r,int(g.bx),int(g.by),21,21,0xF05C58);ellipse(r,int(g.bx)-6,int(g.by)-8,7,6,0xFFF2AA);
+   sprite(9,int(g.cart),543,194,44);
+   std::snprintf(summary,72,"REBOTES %d/8   QUEDAS %d/3",g.points,g.tries);
+  }else{
+   box(r,181,405,910,5,0x835898);ring(r,380,408,57,g.flash?0x88FFAA:g.miss?0xF05458:gold,7);
+   for(int j=g.tries;j<12;j++){int xx=380+(beat(j)-g.timer)*6;if(xx>1070)break;
+    sprite(5,xx,408,57,57);}
+   std::snprintf(summary,72,"NO RITMO %d/8   NOTAS %d/12",g.points,g.tries);
+  }
+  center(r,640,230,summary,2,g.flash?0x79FFBF:c);
+  if(!g.round){panel(r,360,338,560,64);center(r,640,354,"ACAO PARA COMECAR",3,gold);}
+  center(r,640,632,"PREMIO 25 MOEDAS     VOLTAR PARA SAIR",2,0xFFF2D1);return;
+ }''')
+sub('if(id>=22&&id<25)enterFair(g,id-22);','''if(id>=22&&id<25)enterFair(g,id-22);
+ if(id>=28&&id<33)enterFair(g,id-25);
+ if(id==33){g.hx=g.camera=3090;g.hz=g.cameraZ=1570;}''')
+sub('static const Spot stops[4]={{0,735},{3290,735},{0,2030},{-3290,735}};', 'static const Spot stops[5]={{0,735},{3290,735},{3230,1600},{0,2030},{-3290,735}};')
+sub('"PRACA","PARQUE REAL","JARDIM DAS LUZES","PARQUE LUNAR"', '"PRACA","PARQUE REAL","MINIJOGOS","JARDIM DAS LUZES","PARQUE LUNAR"')
+sub('stops,4,98','stops,5,98')
+sub('(n+1)%4;g.ride','(n+1)%5;g.ride')
+sub('(station+1)%4','(station+1)%5')
+sub('j<4;j++){Spot p=stops','j<5;j++){Spot p=stops')
+sub('n<4;n++){Spot p=stops','n<5;n++){Spot p=stops')
+sub('j<3;j++)star(r,mx(fairs','j<9;j++)star(r,mx(fairs')
+sub('j<3;j++){int x,y;auto f=fairs','j<9;j++){int x,y;auto f=fairs')
+sub('f.x,141,f.z','f.x,177,f.z')
+sub('if(booth(g)>=0){panel(r,411,93,458,42);center(r,640,104,"ACAO PARA JOGAR   +25 MOEDAS"', 'if(booth(g)>=0){panel(r,411,93,458,42);center(r,640,104,booth(g)==8?"ACAO PARA JOGAR   +30 MOEDAS":"ACAO PARA JOGAR   +25 MOEDAS"')
+sub('g.hz>1750?"JARDIM DAS LUZES"', 'g.hx>1580&&g.hz>970&&g.hz<1690?"MINIJOGOS":g.hz>1750?"JARDIM DAS LUZES"')
+sub('if(g.mode==2){if(back){hubReturn(g);return;}', 'if(g.mode==2){if(back){g.mode=0;g.hvx=g.hvz=0;return;}')
+# Space entrances by one 460-unit promenade segment. Keep the centre open.
+section('static void initHub(){','for(int i=0;i<20;i++)hubCoins', '''static void initHub(){for(int j=0;j<20;j++){int lane=j<5?j-5:j<10?j-4:j<15?j-20:j-9;portals[j]={float(lane*460+(lane<0?145:-145)),80.f};}''')
+section(' for(int j=0;j<10;j++)portals[10+j]', 'for(int j=0;j<6;j++)hubCoins', ' ')
+sub('portals[i].x)<470','portals[i].x)<400')
+sub('int n=nearestSpot(g,stops,5,98);','int n=nearestSpot(g,stops,5,98);')
+sub('static Img rivals[20],decor[24];','static Img rivals[20],decor[25];')
+sub('id>=79)return 0;','id>=92)return 0;')
+sub('{-365,80}', '{-555,205}')
+sub('MAX_RW=960,MAX_RH=540','MAX_RW=1280,MAX_RH=720')
+sub('RW=960,RH=540','RW=1280,RH=720')
+sub('float focal=660.f','float focal=880.f')
+sub('RW=RW==960?800','RW=RW==1280?960:RW==960?800')
+sub('RW<960)RW=RW==512?640:RW==640?800:960','RW<1280)RW=RW==512?640:RW==640?800:RW==800?960:1280')
+sub('pixels[1024*768]','pixels[2048*1152]')
+sub('w>1024||h>768||id<0||id>=92','w>2048||h>1152||id<0||id>=93')
+sub(':park3d::decor[id-67]',':id==92?park3d::dusk:park3d::decor[id-67]')
+sub('   unsigned* mat=path?paving.p:grass.p;', '''   if(decor[20].p){
+    bool deck=wx>=1580&&wx<4640&&wz>=1050&&wz<1670;
+    int u=(ix>>7)&511,v=(iz>>7)&511,m=deck?23:path?20:21;
+    if(wx*wx+(wz-285)*(wz-285)<118*118){m=22;u=(wx+120)*512/240;v=(wz-165)*512/240;}
+    frame[k]=decor[m].p[v*512+u];depth[k]=inv;continue;
+   }
+   unsigned* mat=path?paving.p:grass.p;''')
+section(' V p={0,1.3f,285};',' for(int k=-1;k<=1;k+=2)for(int j=0;j<3;j++){','')
+sub(' sn=.3412f-.1862f*close;', ''' if(g.camera>1300&&co>0)close=std::max(close,.80f*clampf((g.cameraZ-925)/240,0,1)*clampf((1890-g.cameraZ)/225,0,1)*clampf((g.camera-1300)/350,0,1)*co);
+ sn=.3412f-.1862f*close;''')
+section(' for(int j=0;j<3;j++){\n  float x=fairs[j].x',' for(int j=-3;j<=3;j++){float x=j*450.f;', ''' if(g.hx>1300&&g.hz>900&&co>0&&decor[24].p){
+  Q a=camera({2060,493,525},0,0),b=camera({4120,493,525},1,0),c=camera({4120,-5,525},1,1),d=camera({2060,-5,525},0,1);
+  triangle(a,b,c,0,&decor[24]);triangle(a,c,d,0,&decor[24]);
+ }
+ for(int j=0;j<9;j++){
+  float x=fairs[j].x,z=fairs[j].z;
+  if(outside({x,75,z},198))continue;
+  disc({x,1,z},83,50,0x823245,32);disc({x,1.5f,z},79,46,neon[j],32);disc({x,2,z},76,43,0x862F39,32);
+  bunting(x,z-50,g.tick,neon[j]);item(16+j%2,x,0,z,150);
+  item(19,x+163,0,z+10,58);lamp(x+165,z-5);
+  if(j%2)balloons(x-94,z+5,g.tick+j*7);
+  halo({x,89,z+8},32,neon[j],.18f);
+ }
+''')
+section(' unsigned c=g.trophies[n]?0x4BD79C:colors[n];tube',' for(int n=0;n<6;n++){Spot p=switches',''' unsigned c=g.trophies[n]?0x4BD79C:colors[n];
+ disc({x,1,z},92,49,0xFFCA56,32);disc({x,2,z},88,45,c,32);
+ item(12+n%4,x,0,z,180);
+ for(int j=0;j<7;j++){float t=(g.tick+j*21+n*19)%148;
+ ball({x+36*std::sin(j*17+t*.023f),t+5,z+3},2,2,2,0xFFE582,5,true);}
+ halo({x,60,z+4},38,c,.35f);}
+''')
+sub('distance(g.hx-f.x,g.hz-f.z)<430','distance(g.hx-f.x,g.hz-f.z)<540')
+sub('static void decodeHero(','''static void feather(Img& im){
+ if(!im.p)return;
+ for(int y=1;y<im.h-1;y++)for(int x=1;x<im.w-1;x++){
+ unsigned *p=im.p+y*im.w+x;if(!(*p>>24))continue;
+ int n=0;unsigned rgb=0;int count=0;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+ unsigned a=p[j*im.w+i];if(!(a>>24))n++;else if((a>>24)>160){rgb=a;count++;}}
+ if(n&&count){unsigned col=*p&0xffffff;
+ if((col&255)>194&&(col>>8&255)>211&&(col>>16)>216)col=rgb&0xffffff;
+ *p=(unsigned(255-n*28)<<24)|col;}
+ }}
+static void decodeHero(''')
+sub('dst.p[n++]=pal[(v>>bits)&255];}}}', 'dst.p[n++]=pal[(v>>bits)&255];}}feather(dst);}')
+sub('for(int i=0;i<6;i++)decodeImg(beasts[i],*animalImages[i]);','for(int i=0;i<6;i++)if(!beasts[i].p){decodeImg(beasts[i],*animalImages[i]);feather(beasts[i]);}')
+sub('disc({g.hx,.75f,g.hz},18,11,0x795D72);','''{
+ Q q=camera({g.hx,.75f,g.hz});if(q.d>24){Screen c=project(q);float w=31*focal/q.d,h=w*.31f;
+ for(int y=std::max(0,int(c.y-h));y<RH&&y<c.y+h;y++)for(int x=std::max(0,int(c.x-w));x<RW&&x<c.x+w;x++){
+ float u=(x-c.x)/w,v=(y-c.y)/h,f=1-u*u-v*v;int k=y*RW+x;
+ if(f>0&&depth[k]<1.12f/q.d)frame[k]=0xff000000u|mix(frame[k]&0xffffff,0x321637,f*f*.62f);
+ }}}''')
 Path('game/browser.cpp').write_text(s)

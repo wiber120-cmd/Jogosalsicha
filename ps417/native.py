@@ -14,7 +14,7 @@ s=s.replace('if(!im.p||outside({pos.x,pos.y+height/2,pos.z},height*1.1f))return;
 s=s.replace('std::max(close,','std::fmax(close,').replace('std::max(0,int(c.y-h))','clampi(int(c.y-h),0,RH)').replace('std::max(0,int(c.x-w))','clampi(int(c.x-w),0,RW)').replace('#include <algorithm>','')
 s=s.replace('static SDL_Renderer*r;\nstatic State g;', 'static SDL_Window *w;static SDL_Renderer*r;\nstatic State g;').replace('SDL_Window*w=SDL_CreateWindow','w=SDL_CreateWindow')
 s=s.replace('int boot(){','int boot(){')
-s+=Path('ps417/console.h').read_text()
+s+=Path('ps417/console.h').read_text().replace('/app0/assets/circo/arte.bin','/app0/arte.bin')
 loop=old[old.index(' soundStart();SDL_GameController*pad'):old.index('  Uint32 current=SDL_GetTicks();acc+=60')]
 loop=loop.replace('State g;initHub();initActors(g);','').replace('bool running=true;','bool running=true;bool menuKey=false;')
 loop=loop.replace('in.back|=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_Y)||SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_START);','in.back|=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_Y);menuKey=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_START);')

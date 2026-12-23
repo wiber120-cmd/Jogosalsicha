@@ -233,4 +233,43 @@ sub('g.bossCombo%3:0;g.shots[0]', '''g.bossCombo%3:0;if(l>=10){int types[]={0,1,
 sub('l==1||l==5)?110','l==1||l==5||l==15)?110')
 sub('kind,g.bossX-180','kind,g.bossX-(l==18?125:l==10?210:180)')
 sub('ten boss attack cycles','twenty boss attack cycles')
+sub('CROWD=36','CROWD=18')
+sub('n/3%4-2','n/3%3-1')
+sub('(n/12)*52','(n/9)*80')
+sub(')*62.f,h.z+75',')*99.f,h.z+98')
+sub(')*62;v.tz=show.z+75',')*99;v.tz=show.z+98')
+sub('billboard(performers[8+n%2]', 'billboard(performers[(n*7+8)%10]')
+sub('park3d::labelPos(f.x,104,f.z,x,y)','park3d::labelPos(f.x,141,f.z,x,y)')
+sub('static Img dusk;', 'static Img dusk,parks[4];')
+sub('else levelTex[id-10]=t;', '''else{
+ levelTex[id-10]=t;
+ if(id==21||id==22||id==25||id==27){
+ auto& im=park3d::parks[id==21?0:id==22?1:id==25?2:3];im.w=w;im.h=h;
+ im.p=(unsigned*)std::malloc(w*h*4);if(!im.p)return 0;std::memcpy(im.p,pixels,w*h*4);
+ }
+}''')
+sub('float m=side*3150.f;', '''float m=side*3150.f;
+ for(int k=0;k<3;k++){
+ float x=side*(2110.f+1550*k),z=-620;
+ Img* art=&parks[side<0?(k==1?2:0):(k==1?3:1)];
+ if(art->p&&visible(x,1300)){
+ Q a=camera({x-775,700,z},0,0),b=camera({x+775,700,z},1,0),c=camera({x+775,-6,z},1,1),d=camera({x-775,-6,z},0,1);
+ triangle(a,b,c,0,art);triangle(a,c,d,0,art);}
+ }
+ for(int k=0;k<14;k++){
+ float x=side*(1710.f+224*k),z=560;
+ if(outside({x,32,z},92))continue;
+ disc({x,2,z},75,29,0xE8A357,20);disc({x,3,z},70,25,0x266641,20);
+ for(int j=0;j<9;j++){
+ float a=x-48+j*12,b=z+12*std::sin(j*1.9f);
+ ball({a,12,b},15,12,13,0x347148,6);ball({a,23,b},7,6,7,j%3==0?0xFF4A68:j%3==1?0xFFDE63:0xFABDD8,6,true);
+ }
+ }''')
+sub('id==25?-3150:3150','id==25?-3220:3220')
+sub('float x=side*(1760+j*302.f),z=460','float x=side*(1760+j*302.f),z=370')
+sub('int w=int(std::strlen(titles[j]))*12+44;', 'int w=int(std::strlen(titles[j]))*12+44;if(std::abs(x-640)<w/2+55&&y>220)y=194;')
+sub('float x=p.x+(j-1)*80','float x=p.x+(j-1)*90')
+sub('if(g.level==1||g.level==5){line','if(g.level%10==1||g.level%10==5){line')
+sub('if(g.level==2||g.level==4){line','if(g.level%10==2||g.level%10==4){line')
+sub('g.level==8){ellipse(r,x,y,23','g.level%10==8){ellipse(r,x,y,23')
 Path('game/browser.cpp').write_text(s)

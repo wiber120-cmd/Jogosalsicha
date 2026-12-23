@@ -28,6 +28,11 @@ with sync_playwright() as pw:
    page.wait_for_function('Module._stats(0)===1')
    page.tap('[data-key=KeyV]')
    page.wait_for_function('Module._stats(0)===0')
+   page.tap('#pause')
+   page.tap('#grid button:nth-child(14)')
+   page.tap('[data-key=KeyE]')
+   page.wait_for_function('Module._stats(10)===1')
+   page.screenshot(path='touch.jpg')
    print('pass mobile',stats())
   else:
    page.click('#start')
@@ -40,12 +45,17 @@ with sync_playwright() as pw:
    page.keyboard.press('Space')
    page.wait_for_function('Module._stats(8)>0')
    print('movement',stats())
-   for i in range(12):
+   for i in range(15):
     page.keyboard.press('Escape')
     page.click('#grid button:nth-child(%d)'%(i+2))
     page.wait_for_timeout(240)
     print('stage',i,stats(),flush=True)
-    assert stats()[0]==(1 if i<10 else 2 if i==10 else 0)
+    assert stats()[0]==(1 if i<10 else 2 if i==10 else 0 if i==11 else 3)
+    if i>=12:
+     assert page.evaluate('Module._stats(12)')==i-12
+     page.keyboard.press('e')
+     page.wait_for_function('Module._stats(10)===1')
+     page.screenshot(path='fair%d.jpg'%i)
     if i<10:assert stats()[7]==i
     if not i:page.screenshot(path='level.jpg')
     if i==11:page.screenshot(path='zoo.jpg')

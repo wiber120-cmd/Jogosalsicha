@@ -394,4 +394,202 @@ sub('alphaBox(r,0,0,W,FLOOR,0x271039,g.level<5?17:33);','''alphaBox(r,0,0,W,FLOO
  }''')
 sub('int deck=g.level<5?8:g.level<10?9:g.level<15?10:11;', 'int deck=g.level<5?8:g.level<10?9:g.level<15?(g.level==11||g.level==14?10:11):g.level==16?8:11;')
 sub('LUZES %d/3   MOEDAS %d/40','LUZES %d/3   ESTRELAS %d/40')
+# New obstacle schedule, with a clear approach to switches and spring pads.
+section(' int kind=(n+g.level*3+g.level/5)%4;', 'static void traps(State&g)', ''' static const int X[]={408,865,1430,1980,2360,2780,3180,3870,4440,4890,5330,5650,6480,6890,7370,7760,8240};
+ int kind=n==0?g.level%4:(n+g.level*5+g.level/3)%7;
+ int x=X[n]+(n?((g.level*37+n*11)%61)-30:0);
+ float t=g.tick*(.031f+.001f*(g.level%8))+n*2.7f;
+ if(kind==0)return {0,x+int(62*std::sin(t)),FLOOR-31,114*std::sin(t)};
+ if(kind==1)return {1,x+int(80*std::sin(t)),FLOOR-141+int(8*std::cos(2*t)),24*std::sin(t)};
+ if(kind==2)return {2,x,FLOOR-34-int(76*(1+std::cos(t))),float(g.tick*4%360)};
+ if(kind==4)return {4,x,FLOOR-int(52+148*std::fmax(0.f,std::sin(t))),0};
+ if(kind==5)return {5,x+int(98*std::cos(t)),FLOOR-154+int(16*std::sin(t)),float(g.tick*5%360)};
+ if(kind==6)return {6,x+int(62*std::sin(t)),FLOOR-28-int(140*std::fabs(std::sin(t*.68f))),float(g.tick*3%360)};
+ return {3,x,FLOOR-39,0};
+}
+''')
+sub('n<10;n++){\n Trap','n<17;n++){\n Trap')
+sub('int ids[]={7,6,12,13};','int ids[]={7,6,12,13,6,12,7};')
+sub('int pole=x-int(85*std::sin(g.tick*.037f+n*2.7f))','int pole=x-int(80*std::sin(g.tick*(.031f+.001f*(g.level%8))+n*2.7f))')
+sub('shadow(r,x,FLOOR,32,6);','''if(q.kind==4){
+ for(int j=-3;j<=3;j++)line(r,x+j,0,x+j,q.y,j==2?0xFFD58C:0x572C31);
+ box(r,x-42,FLOOR-5,84,5,q.y>FLOOR-140?0xF34A42:0x7CECC2);}
+ if(q.kind==5){line(r,x-110,FLOOR-154,x+110,FLOOR-154,0xF7B64F);}
+ shadow(r,x,FLOOR,32,6);''')
+sub('q.kind==1?"AGACHE":q.kind==2&&q.y<FLOOR-164?"PASSE":"PULE"', '(q.kind==1||q.kind==5)?"AGACHE":q.kind==4?(q.y<FLOOR-158?"PASSE":"ESPERE"):(q.kind==2||q.kind==6)&&q.y<FLOOR-162?"PASSE":"PULE"')
+sub('int split=t==1?144:134','int split=t==1?144:134')
+section(' for(int k=0;k<2;k++){\n if(t==1&&!k', ' int torso=int(top', ''' for(int k=0;k<2;k++){
+ int j=face==1?1-k:k;
+ float side=k?1.f:-1.f,drive=cycle*side;
+ float swing=std::fmax(0.f,-side*contact*dir)*stride;
+ int width=t==1?w:half+1,root=x+(t==1?0:(k?half/2:-half/2));
+ if(t==1&&k==0&&stride+floating<.04f)continue;
+ int sx=t==1?0:j*40,sw=t==1?80:40;
+ int mid=split+(220-split)*48/100;
+ float reach=-drive*stride*leg*.40f+dir*floating*side*leg*.32f;
+ float rise=leg*(swing*.34f+floating*(side*dir>0?.34f:.13f));
+ float knee=dir*(swing*leg*.23f+floating*leg*.16f+.24f*leg*a.low);
+ int toe=root+int(reach),ankle=feet-int(rise);
+ int joint=root+int(reach*.46f+knee),jy=int(hip+(ankle-hip)*.48f);
+ auto segment=[&](int u,int v,int ax,int ay,int bx,int by){
+  float dx=bx-ax,dy=by-ay,angle=-std::atan2(dx,dy)*180/PI;
+  SDL_Rect cut={sx,u,sw,v-u},d={ax-width/2,ay-2,width,int(std::sqrt(dx*dx+dy*dy))+3};
+  SDL_Point pivot={width/2,2};SDL_RenderCopyEx(r,tex[t],&cut,&d,angle,&pivot,flip);
+ };
+ segment(mid-2,220,joint,jy,toe,ankle);
+ segment(split,mid+1,root,hip,joint,jy);
+ }
+''')
+sub('a.phase+=(ground?.025f+speed*.044f:.045f);','a.phase+=ground?(.018f+speed*.031f):.028f;')
+sub('float follow=0;', 'int tickets=0,prize=0,flashTrip=0,ride=0,from=0,to=0;float follow=0;')
+sub('static void update(State&g,const Input&i){','''static const Spot stops[4]={{0,735},{3290,735},{0,2030},{-3290,735}};
+static const char* stopNames[]={"PRACA","PARQUE REAL","JARDIM DAS LUZES","PARQUE LUNAR"};
+static const Spot passes[12]={{65,337},{-960,470},{963,633},{1910,785},{4080,418},{4120,1700},{1820,2150},{-735,1960},{-2450,2190},{-4260,1440},{-3710,330},{-2010,690}};
+static int countPass(const State&g){int n=0;for(int i=0;i<12;i++)if(g.tickets&(1<<i))n++;return n;}
+static int nextPass(const State&g){
+ int k=-1;float best=99999;
+ for(int j=0;j<12;j++)if(!(g.tickets&(1<<j))){
+ float d=distance(g.hx-passes[j].x,g.hz-passes[j].z);if(d<best){k=j;best=d;}}
+ return k;
+}
+static bool tour(State&g,bool action,bool cancel){
+ if(g.flashTrip)g.flashTrip--;
+ if(g.ride){
+ if(cancel){g.ride=0;g.hx=g.camera=stops[g.from].x;g.hz=g.cameraZ=stops[g.from].z;return true;}
+ float t=1- --g.ride/180.f;t=t*t*(3-2*t);
+ Spot a=stops[g.from],b=stops[g.to];g.hx=g.camera=a.x+t*(b.x-a.x);
+ g.hz=g.cameraZ=a.z+t*(b.z-a.z);g.yaw=0;g.anim=AnimPose();g.jumpZ=g.jumpV=0;
+ return true;}
+ int n=nearestSpot(g,stops,4,98);
+ if(action&&n>=0){
+ g.from=n;g.to=(n+1)%4;g.ride=180;g.hvx=g.hvz=0;g.talkNpc=-1;return true;}
+ int q=nextPass(g);
+ if(q>=0&&near(g.hx,g.hz,passes[q].x,passes[q].z,42)){g.tickets|=1<<q;g.flashTrip=104;g.coins+=10;}
+ if(action&&near(g.hx,g.hz,0,2290,96)&&g.tickets==4095&&!g.prize){g.coins+=300;g.prize=1;g.flashTrip=180;return true;}
+ return false;
+}
+static void update(State&g,const Input&i){''')
+sub('if(g.stampTimer)g.stampTimer--;','if(tour(g,act,back))return;if(g.stampTimer)g.stampTimer--;')
+sub('45,1590);','45,2430);')
+sub('1545*(h-52)','2385*(h-52)')
+sub('int X=mx(g.hx),Y=mz(g.hz);','''for(int j=0;j<4;j++){Spot p=stops[j];box(r,mx(p.x)-3,mz(p.z)-3,7,7,0x73E2FC);}
+ for(int j=0;j<12;j++)if(!(g.tickets&(1<<j)))star(r,mx(passes[j].x),mz(passes[j].z),5,0xFFE562);
+ int X=mx(g.hx),Y=mz(g.hz);''')
+sub('g.hx<-1650?"PARQUE LUNAR"', 'g.hz>1750?"JARDIM DAS LUZES":g.hx<-1650?"PARQUE LUNAR"')
+sub('wz>=1280&&wz<1600','wz>=1280&&wz<1600)||(wz>=1880&&wz<2360')
+sub('static void hubReturn(State&g){','static void hubReturn(State&g){g.ride=0;g.flashTrip=0;')
+sub('if(id==25||id==26)', 'if(id==27){g.hx=g.camera=0;g.hz=g.cameraZ=2160;}if(id==25||id==26)')
+sub('case 17:return g.fair;', 'case 17:return g.fair;case 18:return g.tickets;case 19:return g.prize;case 20:return g.ride;')
+sub('EMSCRIPTEN_KEEPALIVE int medals()', '''EMSCRIPTEN_KEEPALIVE void passport(int mask,int prize,int coins){g.coins=clampi(coins,0,999999);g.tickets=mask&4095;g.prize=prize&&g.tickets==4095;}
+EMSCRIPTEN_KEEPALIVE int medals()''')
+sub('static Img dusk,parks[4];','static Img dusk,parks[4];')
+sub('static Img chars[3]', 'static Img decor[12];static Img chars[3]')
+sub('id>=67)return 0;', 'id>=79)return 0;')
+sub('if(id<10){\n auto& im=park3d::performers[id];','if(id<10||id>=67){\n auto& im=id<10?park3d::performers[id]:park3d::decor[id-67];')
+sub('static void tent3(','''static void item(int id,float x,float y,float z,float h,int facing=1,float tilt=0){
+ if(!decor[id].p||outside({x,y+h*.5f,z},h))return;
+ if(h>=85&&z>eye.z-265&&co>.7f&&std::fabs(eye.x-x)<h*.85f)return;
+ billboard(decor[id],{x,y,z},h,facing,tilt);
+}
+// Skin a textured mesh at the hip, knee, ankle and shoulder. Pin the stance foot.
+static void strideMesh(const Img&im,V pos,float height,int face,float phase,float amount,float air,float crouch,bool gesture=false,bool animal=false){
+ if(!im.p||outside({pos.x,pos.y+height/2,pos.z},height*1.1f))return;
+ float w=height*im.w/im.h,cy=std::sin(phase),cx=std::cos(phase);
+ const int N=8,M=12;Q grid[M+1][N+1];
+ for(int j=0;j<=M;j++)for(int i=0;i<=N;i++){
+ float u=i/float(N),v=j/float(M),s=(u-.5f)*2,side=clampf(s*4,-1,1);
+ float leg=clampf((v-(animal?.64f:.60f))/.4f,0,1);
+ float knee=std::sin(PI*leg);
+ float limbPhase=animal?std::sin(phase+u*9):cy*side;
+ float lift=std::fmax(0.f,-cx*side)*amount*(1-air);
+ float stride=limbPhase*amount*(1-air);
+ float t=clampf((v-.28f)/.27f,0,1)*clampf((.68f-v)/.12f,0,1)*clampf((std::fabs(s)-.35f)*2,0,1);
+ float dy=leg*(lift*.072f+air*(.075f+.034f*side))+(1-leg)*(.023f*cy*cy*amount-.16f*crouch+.005f*std::sin(phase*.48f));
+ float dx=leg*(stride*.049f+side*air*.032f)+knee*(lift*.034f+.04f*crouch)*face+(1-v)*amount*.019f*face;
+ if(!animal){dy+=t*(gesture?.054f*(1+cy):-.027f*stride);dx+=t*(gesture?-.047f*side*(1+cy):-.037f*stride);}
+ float depthShift=height*(stride*leg*.105f-.055f*t*stride);
+ Q q=camera({pos.x,pos.y+height*(1-v+dy),pos.z},face<0?1-u:u,v);
+ q.x+=w*(u-.5f)+height*dx;q.d+=depthShift;grid[j][i]=q;
+ }
+ for(int j=0;j<M;j++)for(int i=0;i<N;i++){
+ Q a=grid[j][i],b=grid[j][i+1],c=grid[j+1][i+1],d=grid[j+1][i];
+ triangle(a,b,c,0,&im);triangle(a,c,d,0,&im);}
+}
+static void tent3(''')
+sub('billboard(performers[(n*7+8)%10],{x,bob,z},139,v.mode==1?-1:1,swing*3);','strideMesh(performers[(n*7+8)%10],{x,0,z},139,v.tx<x?-1:1,tick*(walk?.136f:.095f)+n,walk?.85f:0,0,0,!walk);')
+sub('billboard(performers[n],{a.x,a.walking?std::fabs(std::sin(g.tick*.32f+n))*3:0,a.z},139,a.face,a.walking?std::sin(g.tick*.2f+n)*2:0);','strideMesh(performers[n],{a.x,0,a.z},139,a.face,g.tick*.129f+n,a.walking?.9f:0,0,0,!a.walking);')
+sub('billboard(beasts[n],{a.x,bob,a.z},animalHeights[n]*1.03f,a.face,std::sin(a.phase)*1.5f);','strideMesh(beasts[n],{a.x,bob,a.z},animalHeights[n]*1.03f,a.face,a.phase,a.mode==0?.68f:0,0,0,false,true);')
+sub('billboard(performers[id],{x,y,p.z-44},139,1,std::sin(g.tick*.08f+j)*3);','strideMesh(performers[id],{x,y,p.z-44},139,1,g.tick*.105f+j,.32f,j==1?.25f:0,0,true);')
+sub('billboard(performers[j],{x,2,z},139,side,std::sin(g.tick*.07f+j)*3);','strideMesh(performers[j],{x,2,z},139,side,g.tick*.11f+j,.7f,0,0);')
+section(' playerLayer=true;for(int k=0;', ' playerLayer=false;', ''' playerLayer=true;
+ if(!g.ride)strideMesh(im,{g.hx,g.jumpZ,g.hz},h,g.facing==1?-1:1,g.anim.phase,g.anim.weight,g.anim.air,low+g.anim.squash*.27f);
+ else{
+ billboard(decor[4],{g.hx,0,g.hz},143,stops[g.to].x>stops[g.from].x?-1:1);
+ for(int j=0;j<4;j++){float a=((g.tick+12*j)%48)/48.f;
+ ball({g.hx-54+65*a,138+a*76,g.hz},7+12*a,7+12*a,7+12*a,0xFFF2D2,6,true);}
+ }
+''')
+sub('if(!visible(x))return;cub({x,0,z},22,9,22','if(!visible(x))return;if(decor[1].p){item(1,x,0,z,126);return;}cub({x,0,z},22,9,22')
+sub('static void tree(float x,float z,int n){if(!visible(x))return;','static void tree(float x,float z,int n){if(!visible(x))return;if(decor[7].p){item(7,x,0,z,164+(n&1)*35);return;}')
+sub('static void stall3(float x,float z,int n){','static void stall3(float x,float z,int n){if(decor[2].p){item(2+n%2,x,0,z,156);return;}')
+section(' tube({x,0,z},{x,10,z},74',' lamp(x-k*68,z+27);',''' disc({x,1,z},63,29,0x865C56,20);item(0,x,0,z,86);
+''')
+section(' disc({x,2,z},75,29',' if(visible(m,850))', ''' item(0,x,0,z,84);}
+''')
+sub('tree(x,1720,(x/190)&1);','if(x%3==0)tree(x,1720,(x/190)&1);')
+sub('Img* art=&parks[side<0?(k==1?2:0):(k==1?3:1)];','Img* art=&decor[k==1?(side<0?10:11):8];')
+sub('ground(g);skyline();vista();plaza(g);','''ground(g);skyline();vista();plaza(g);
+ for(int n=-3;n<=3;n++){
+  float x=n*1690.f;
+  Img& im=decor[n==0?9:n<0?10:11];
+  if(!im.p||!visible(x,970))continue;
+  auto panorama=[&](float z,bool rev){
+   Q a=camera({x-845,745,z},rev?1:0,0),b=camera({x+845,745,z},rev?0:1,0),c=camera({x+845,-10,z},rev?0:1,1),d=camera({x-845,-10,z},rev?1:0,1);
+   triangle(a,b,c,0,&im);triangle(a,c,d,0,&im);};
+  panorama(2790,true);
+  if(n!=0)continue;
+  if(g.hz>865)panorama(370,false);
+ }
+ for(int i=-10;i<=10;i++){
+ float x=i*454.f;
+ if(!visible(x))continue;
+ if(i%2==0)tree(x+125,2520,i);
+ lamp(x,1810);item(0,x+61,0,1810,86);
+ if(i%3==0)balloons(x+60,2420,g.tick);
+ if(i%2==0)bunting(x,1770,g.tick,colors[(i+10)%10]);
+ }
+ for(int n=0;n<4;n++){Spot p=stops[n];
+ if(!visible(p.x))continue;
+ disc({p.x,2,p.z},105,58,0x834044,24);disc({p.x,2.7f,p.z},98,52,0xE5B967,24);
+ if(!g.ride)item(4,p.x,4,p.z-20,109);
+ }
+ for(int j=0;j<12;j++)if(!(g.tickets&(1<<j))){
+ Spot p=passes[j];if(!visible(p.x))continue;
+ disc({p.x,2,p.z},24,16,0xB3743C);float bob=6*std::sin(g.tick*.049f+j);
+ item(6,p.x,33+bob,p.z,39,1,bob);
+ halo({p.x,53+bob,p.z},36,0xFFCE60,.24f);}
+ item(5,0,0,2290,112);
+ for(int n=-3;n<=3;n++){
+ float x=n*1100.f;if(!visible(x))continue;
+ if(n)carousel(x,2470,g.tick);
+ for(int k=0;k<4;k++)strideMesh(performers[(n+3+k)%10],{x+200+k*76.f,0,1960+52*std::sin(.02f*g.tick+k)},139,1,.12f*g.tick+k,.6f,0,0,true);}
+''')
+sub('minimap(r,g);panel(r,24,20','''minimap(r,g);
+ int tgt=nextPass(g);Spot dest=tgt<0?Spot{0,2290}:passes[tgt];
+ float dx=dest.x-g.hx,dz=dest.z-g.hz;
+ int station=nearestSpot(g,stops,4,98);char tip[88];
+ if(g.ride)std::snprintf(tip,sizeof(tip),"EXPRESSO   /   %s",stopNames[g.to]);
+ else if(station>=0)std::snprintf(tip,sizeof(tip),"ACAO   /   TREM PARA %s",stopNames[(station+1)%4]);
+ else if(g.flashTrip)std::snprintf(tip,sizeof(tip),g.prize?"TESOURO ABERTO   +300":"BILHETE DOURADO   +10");
+ else if(tgt<0&&!g.prize&&distance(dx,dz)<96)std::snprintf(tip,sizeof(tip),"ACAO PARA ABRIR O BAU");
+ else if(!g.prize)std::snprintf(tip,sizeof(tip),"%s  %02d/12    %d M",tgt<0?"BAU":"BILHETES",countPass(g),int(distance(dx,dz)/10));
+ else std::snprintf(tip,sizeof(tip),"EXPLORADOR DO CIRCO");
+ int ww=std::strlen(tip)*12+72;
+ panel(r,W-22-ww,22,ww,45);txt(r,W-22-ww+12,34,tip,2,0xFFE6AD);
+ if(!g.prize&&station<0&&!g.ride&&!g.flashTrip){
+ float a=std::atan2(dz,dx)+g.yaw;float X=std::cos(a),Y=std::sin(a);
+ tri(r,1232+15*X,45+15*Y,1232-9*X-9*Y,45-9*Y+9*X,1232-9*X+9*Y,45-9*Y-9*X,0x66FFCF);}
+ panel(r,24,20''')
+sub('ESTRELAS NO MAPA - MINIJOGOS     PORTAIS DOURADOS - FASES     USE ACAO','SIGA A SETA VERDE PARA COLETAR BILHETES     AZUL NO MAPA - TREM')
+sub('static Img dusk,parks[4];','static Img dusk,parks[4];')
 Path('game/browser.cpp').write_text(s)

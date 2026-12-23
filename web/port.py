@@ -276,8 +276,8 @@ sub('g.level==8){ellipse(r,x,y,23','g.level%10==8){ellipse(r,x,y,23')
 def section(a,b,replacement):
  global s
  i=s.index(a);j=s.index(b,i+len(a));s=s[:i]+replacement+s[j:]
-sub('static SDL_Texture* levelTex[20]', 'static SDL_Texture* props[16]={};static SDL_Texture* scenery[20]={};static SDL_Texture* levelTex[20]')
-sub('id>=30)return 0;', 'id>=66)return 0;')
+sub('static SDL_Texture* levelTex[20]', 'static SDL_Texture* props[16]={};static SDL_Texture* scenery[21]={};static SDL_Texture* levelTex[20]')
+sub('id>=30)return 0;', 'id>=67)return 0;')
 sub('if(id<20){bossTex[id]', 'if(id>=46){scenery[id-46]=t;return 1;}if(id>=30){props[id-30]=t;return 1;}if(id<20){bossTex[id]')
 sub('int state=IDLE;', 'float flight=0,breath=0;int state=IDLE;')
 sub('a.phase+=.09f+.53f*a.weight;', '''a.breath+=.047f;if(a.breath>2*PI)a.breath-=2*PI;
@@ -355,7 +355,8 @@ section(' if(type==0){ellipse(r,x,y-23','\n}', ''' float t=g.tick*.126f+n,pace=e
  if(e.mode==WINDUP||e.mode==STRIKE)tri(r,x-8,y-h-35,x+8,y-h-35,x,y-h-21,0xFFCB54);''')
 section(' int cam=clampi(int(g.px)-390',' for(int j=0;j<40;j++){',''' int cam=int(g.follow+.5f);unsigned c=colors[g.level];
  SDL_Rect panorama={-cam/36,0,W+240,720};
- SDL_RenderCopyEx(r,scenery[g.level]?scenery[g.level]:levelTex[g.level],nullptr,&panorama,0,nullptr,SDL_FLIP_NONE);
+ int scene=g.level==19&&g.puzzle==3&&g.px>ARENA-620?20:g.level;
+ SDL_RenderCopyEx(r,scenery[scene]?scenery[scene]:levelTex[g.level],nullptr,&panorama,0,nullptr,SDL_FLIP_NONE);
  alphaBox(r,0,0,W,FLOOR,0x271039,g.level<5?17:33);
  int deck=g.level<5?8:g.level<10?9:g.level<15?10:11;
  for(int i=0;i<8;i++){int x=i*218-cam%218;prop(r,deck,x,FLOOR+60,244,130);}

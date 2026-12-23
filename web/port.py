@@ -919,4 +919,32 @@ sub('sprite(7,267,477,100,84,-35);','''line(r,228,513,300,513,0xD78B45);
  ring(r,265,508,23,0xFFB840,4);ellipse(r,265,508,7,7,gold);''')
 sub('sprite(5,xx,408,57,57);','''sprite(5,xx,408,57,57);ellipse(r,xx+14,408,7,5,0x582445);box(r,xx+18,385,3,24,0x582445);''')
 sub('g.cart=640;g.seed=', 'g.cart=id==5?0:640;g.seed=')
+sub('if(park3d::labelPos(portals[i].x','if(g.hz<725&&park3d::labelPos(portals[i].x')
+sub('if(x%3==0)tree(x,1720','if(x%3==0&&x<1550)tree(x,1720')
+sub('static void floorRows(){','''// Pre-filter the far rows of the paving. Avoid subpixel flicker as the camera moves.
+static unsigned mip[4][256*256+128*128+64*64];
+static void floorRows(){
+ static bool ready=false;
+ if(decor[23].p&&decor[22].p&&decor[21].p&&decor[20].p&&!ready){
+  for(int m=0;m<4;m++){
+   const unsigned* src=decor[20+m].p;unsigned* dst=mip[m];
+   for(int w=256;w>=64;w/=2){
+    for(int y=0;y<w;y++)for(int x=0;x<w;x++){
+     const unsigned* p=src+4*y*w+2*x;
+     auto quarter=[](unsigned c){return (c&0xfcfcfc)>>2;};
+     dst[y*w+x]=0xff000000u|(quarter(p[0])+quarter(p[1])+quarter(p[2*w])+quarter(p[2*w+1])+0x010101);
+    }
+    src=dst;dst+=w*w;
+   }
+  }
+  ready=true;
+ }''')
+sub('   if(decor[20].p){','   if(ready){')
+sub('  int base=y*RW;\n  for(int x=0;x<RW;x++,ix+=du','''  int base=y*RW;
+  float footprint=step*1.26f/std::sqrt(den);
+  int lod=footprint>5.7f?3:footprint>2.85f?2:footprint>1.44f?1:0;
+  int offset=lod==3?81920:lod==2?65536:0;
+  for(int x=0;x<RW;x++,ix+=du''')
+sub('int u=(ix>>7)&511,v=(iz>>7)&511','int u=(ix/192)&511,v=(iz/192)&511')
+sub('frame[k]=decor[m].p[v*512+u];','frame[k]=lod?mip[m-20][offset+(v>>lod)*(512>>lod)+(u>>lod)]:decor[m].p[v*512+u];')
 Path('game/browser.cpp').write_text(s)

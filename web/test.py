@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 import hashlib
 p=Path('web')
 html=Path('Salsicha_Web.html')
-html.write_text((p/'adventure.html').read_text().replace('GARDEN_ART',(p/'items16.b64').read_text()).replace('HORIZON_ART',(p/'sky16.b64').read_text()).replace('NPC_ART',(p/'npc.b64').read_text()).replace('BOSS_ART',(p/'boss.b64').read_text()).replace('PARK_ART',(p/'sets.b64').read_text()).replace('OBJ15',(p/'objects15.b64').read_text()).replace('SUN15',(p/'sun15.b64').read_text()).replace('TENT15',(p/'tent15.b64').read_text()).replace('MOON15',(p/'moon15.b64').read_text()).replace('FIN15',(p/'final15.b64').read_text()).replace('COVERDATA',(p/'cover.b64').read_text()).replace('WASMDATA',Path('salsicha.js').read_text()))
+html.write_text((p/'spectacle.html').read_text().replace('ARCH_ART',(p/'arch17.b64').read_text()).replace('TILE_ART',(p/'tile17.b64').read_text()).replace('MIDWAY_ART',(p/'midway17.b64').read_text()).replace('GARDEN_ART',(p/'items16.b64').read_text()).replace('HORIZON_ART',(p/'sky16.b64').read_text()).replace('NPC_ART',(p/'npc.b64').read_text()).replace('BOSS_ART',(p/'boss.b64').read_text()).replace('PARK_ART',(p/'sets.b64').read_text()).replace('OBJ15',(p/'objects15.b64').read_text()).replace('SUN15',(p/'sun15.b64').read_text()).replace('TENT15',(p/'tent15.b64').read_text()).replace('MOON15',(p/'moon15.b64').read_text()).replace('FIN15',(p/'final15.b64').read_text()).replace('COVERDATA',(p/'cover.b64').read_text()).replace('WASMDATA',Path('salsicha.js').read_text()))
 print(hashlib.sha256(html.read_bytes()).hexdigest(),flush=True)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--enable-unsafe-swiftshader'])
@@ -85,6 +85,28 @@ with sync_playwright() as pw:
    page.screenshot(path='ride.jpg')
    page.wait_for_function('Module._stats(20)===0',timeout=20000)
    assert stats()[3]==-3290
+   for i in range(28,34):
+    page.keyboard.press('Escape')
+    page.click('[data-tab="3"]' if i<33 else '[data-tab="0"]')
+    page.click('#grid button:nth-child(%d)'%(i+2))
+    page.wait_for_timeout(290)
+    if i<33:
+     assert stats()[0]==3 and page.evaluate('Module._stats(12)')==i-25
+     page.keyboard.press('e')
+     page.wait_for_function('Module._stats(10)===1')
+     page.screenshot(path='fair%d.jpg'%i)
+    else:
+     assert stats()[3]==3090
+     page.screenshot(path='midway.jpg')
+   print('pass 9 booths and midway')
+   for i in range(20):
+    page.keyboard.press('Escape')
+    page.click('[data-tab="4"]')
+    page.locator('#grid button[data-group="4"]').nth(i).click()
+    page.wait_for_timeout(125)
+    assert stats()[7]==i and page.evaluate('Module._stats(22)')==1
+    if i in (0,4,19):page.screenshot(path='boss%d.jpg'%i)
+   print('pass 20 boss rehearsals')
    print('pass desktop + train',stats())
   assert not errors
   page.close()

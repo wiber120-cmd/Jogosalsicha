@@ -1,6 +1,7 @@
 name: Salsicha Web
 on:
   push:
+    paths: [web/shell.html, web/port.py]
     branches: [web-salsicha-v012]
 permissions:
   contents: read
@@ -17,7 +18,15 @@ jobs:
       - name: WebAssembly SDL2
         run: |
           docker run --rm -v "$PWD:/src" -w /src emscripten/emsdk:3.1.64 em++ game/browser.cpp -O3 -std=c++17 -sUSE_SDL=2 -sSINGLE_FILE=1 -sINITIAL_MEMORY=100663296 -sSTACK_SIZE=4194304 -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=web -sEXIT_RUNTIME=0 -o salsicha.js
+      - name: Montar e testar HTML offline
+        run: |
+          python3 -m pip install playwright
+          python3 web/test.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Salsicha-Web
-          path: salsicha.js
+          path: |
+            salsicha.js
+            *.jpg
+            Salsicha_Web.html

@@ -1,0 +1,103 @@
+name: PS4 Salsicha 021
+on:
+  push:
+    branches: [ps4-salsicha-v021]
+    paths: ['ps421/**', '.github/workflows/ps4-021.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 16
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ferramentas
+        run: |
+          sudo apt-get install -y -qq clang lld libsdl2-dev xvfb xauth || (sudo apt-get update -qq && sudo apt-get install -y -qq clang lld libsdl2-dev xvfb xauth)
+          python3 -m pip install playwright pillow
+      - name: Preparar graficos e codigo
+        run: |
+          python3 web/port.py
+          python3 ps418/native.py
+          python3 ps419/fit.py
+          python3 ps420/optimize.py
+          cp game/console.cpp game/previous.cpp
+          python3 ps421/upgrade.py
+          python3 ps417/bake.py
+      - name: Testes de jogo nativo
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          g++ -std=c++17 -O2 game/console.cpp $(sdl2-config --cflags --libs) -o /tmp/test
+          /tmp/test --self-test
+          /tmp/test --smoke
+          g++ -std=c++17 -O2 -Igame ps421/fights.cpp $(sdl2-config --cflags --libs) -o /tmp/fights
+          /tmp/fights
+          g++ -std=c++17 -O2 -Igame ps417/qa.cpp $(sdl2-config --cflags --libs) -o /tmp/qa
+          /tmp/qa
+          g++ -std=c++17 -O2 -Igame ps418/check.cpp $(sdl2-config --cflags --libs) -o /tmp/check
+          /tmp/check
+          g++ -std=c++17 -O2 -Igame ps419/display.cpp $(sdl2-config --cflags --libs) -o /tmp/display
+          SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software xvfb-run -a -s "-screen 0 1920x1080x24" /tmp/display
+      - name: Desempenho 1080p
+        env:
+          SDL_VIDEODRIVER: x11
+          SDL_RENDER_DRIVER: software
+          SDL_AUDIODRIVER: dummy
+        run: |
+          mkdir -p output
+          for file in previous console; do
+            echo "BENCH $file"
+            sed "s/console.cpp/$file.cpp/" ps421/measure.cpp >/tmp/measure.cpp
+            g++ -std=c++17 -O3 -Igame /tmp/measure.cpp $(sdl2-config --cflags --libs) -o /tmp/measure
+            xvfb-run -a -s "-screen 0 1920x1080x24" /tmp/measure
+            python3 - "$file" <<'PY'
+          import sys
+          from PIL import Image
+          from pathlib import Path
+          for p in Path('.').glob('scene*.bgra'):
+              im=Image.frombytes('RGBA',(1920,1080),p.read_bytes(),'raw','BGRA').convert('RGB')
+              im.resize((800,450)).save('output/'+sys.argv[1]+p.stem+'.jpg',quality=94)
+          PY
+          done
+      - name: OpenOrbis 0.5.4
+        run: |
+          curl -fL --retry 3 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz -o /tmp/sdk.tar.gz
+          mkdir -p "$HOME/oo-sdk"
+          tar -xzf /tmp/sdk.tar.gz -C "$HOME/oo-sdk"
+          echo "OO_PS4_TOOLCHAIN=$HOME/oo-sdk/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+      - name: Compilar e empacotar
+        run: |
+          set -eu
+          cd "$OO_PS4_TOOLCHAIN/samples/SDL2"
+          cp "$GITHUB_WORKSPACE/game/console.cpp" SDL2/main.cpp
+          cp "$GITHUB_WORKSPACE"/game/v0*.h SDL2/
+          cp "$GITHUB_WORKSPACE/icon0.png" sce_sys/icon0.png
+          mkdir -p assets/circo
+          cp "$GITHUB_WORKSPACE/assets/circo/arte.bin" arte.bin
+          make TITLE="Salsicha - O Reino Magico do Circo" TITLE_ID=SALS00001 CONTENT_ID=IV0000-SALS00001_00-SALSICHACIRCO001 VERSION=1.21 EXTRAFLAGS="-O3 -std=c++17 -fno-math-errno" OBJS=SDL2/x64/Debug/main.o ASSETS="arte.bin"
+          grep -q 'arte.bin' pkg.gp4
+          test -s eboot.bin
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp IV0000-SALS00001_00-SALSICHACIRCO001.pkg "$GITHUB_WORKSPACE/output/Salsicha_PS4_V021.pkg"
+          cd "$GITHUB_WORKSPACE/output"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('Salsicha_PS4_V021.pkg')
+          assert p.stat().st_size>Path('../assets/circo/arte.bin').stat().st_size
+          with p.open('rb') as f:
+              h=f.read(512)
+              assert h[:4]==bytes.fromhex('7f434e54') and b'SALS00001' in h
+          PY
+          sha256sum *.pkg | tee SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Salsicha-PS4-V021
+          path: output/
+          if-no-files-found: error

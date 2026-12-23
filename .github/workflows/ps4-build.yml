@@ -54,12 +54,15 @@ jobs:
           find "$project" -maxdepth 1 -type f -name "*.c" -delete
           cp "$GITHUB_WORKSPACE/game/main.cpp" "$project/main.cpp"
           cp "$GITHUB_WORKSPACE"/game/v0*.h "$project/"
-          make EXTRAFLAGS="-O2 -fno-math-errno" OBJS="$project/x64/Debug/main.o"
+          make TITLE="Salsicha - O Reino Magico do Circo" TITLE_ID="SALS00001" CONTENT_ID="IV0000-SALS00001_00-SALSICHACIRCO001" EXTRAFLAGS="-O2 -fno-math-errno" OBJS="$project/x64/Debug/main.o"
           mkdir -p "$GITHUB_WORKSPACE/output"
           find . -type f -iname '*.pkg' -exec cp {} "$GITHUB_WORKSPACE/output/" \;
           test -n "$(find "$GITHUB_WORKSPACE/output" -name '*.pkg' -print -quit)"
           cd "$GITHUB_WORKSPACE/output"
+          test -s IV0000-SALS00001_00-SALSICHACIRCO001.pkg
+          python3 -c 'import pathlib; p=pathlib.Path("IV0000-SALS00001_00-SALSICHACIRCO001.pkg"); assert p.open("rb").read(4) == bytes.fromhex("7f434e54"), "Invalid PS4 PKG magic"'
           sha256sum *.pkg > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
           cat SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:

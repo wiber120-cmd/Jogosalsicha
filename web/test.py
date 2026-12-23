@@ -35,6 +35,14 @@ with sync_playwright() as pw:
    page.tap('[data-key=KeyE]')
    page.wait_for_function('Module._stats(10)===1')
    page.screenshot(path='touch.jpg')
+   for i in range(28,33):
+    page.tap('#pause')
+    page.tap('[data-tab="3"]')
+    page.tap('#grid button:nth-child(%d)'%(i+2))
+    page.wait_for_timeout(230)
+    page.tap('[data-key=KeyE]')
+    page.wait_for_function('Module._stats(10)===1')
+    assert page.evaluate('Module._stats(12)')==i-25
    print('pass mobile',stats())
   else:
    page.click('#start')

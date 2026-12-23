@@ -900,4 +900,23 @@ sub('disc({g.hx,.75f,g.hz},18,11,0x795D72);','''{
  float u=(x-c.x)/w,v=(y-c.y)/h,f=1-u*u-v*v;int k=y*RW+x;
  if(f>0&&depth[k]<1.12f/q.d)frame[k]=0xff000000u|mix(frame[k]&0xffffff,0x321637,f*f*.62f);
  }}}''')
+s='#include <algorithm>\n'+s
+sub('float freq=audioState.effect==1?', 'float freq=audioState.effect>=20?note(72+(audioState.effect==21?4:audioState.effect==22?7:0)):audioState.effect==1?')
+sub('audioState.remain=effect>=10?', 'audioState.remain=effect>=20?14500:effect>=10?')
+sub('prevMode=g.mode;update(g,i);','prevMode=g.mode,prevFairPoints=g.points,prevShot=g.shot,prevLane=g.lane;update(g,i);')
+sub('g.animalSound=-1;soundEvent(','''if(g.mode==3&&g.round==1){
+ if(g.fair==4){
+ int k=(g.timer-1)/39;
+ if(g.timer%39==1&&k<g.points+3)effect=20+note(g,k);
+ else if(g.shot!=prevShot||prevLane!=g.lane||g.points>prevFairPoints)effect=20+prevLane;
+ }else if(g.points>prevFairPoints)effect=22;
+ else if(g.fair==3&&g.shot>prevShot)effect=2;
+ else if(g.fair==5&&g.shot==1)effect=3;
+ else if(g.fair==7&&g.timer==beat(g.tries))effect=20;
+ }g.animalSound=-1;soundEvent(''')
+sub('sprite(7,267,477,100,84,-35);','''line(r,228,513,300,513,0xD78B45);
+ sprite(7,267,477,100,68,-35);ellipse(r,265,508,26,26,0x68213B);
+ ring(r,265,508,23,0xFFB840,4);ellipse(r,265,508,7,7,gold);''')
+sub('sprite(5,xx,408,57,57);','''sprite(5,xx,408,57,57);ellipse(r,xx+14,408,7,5,0x582445);box(r,xx+18,385,3,24,0x582445);''')
+sub('g.cart=640;g.seed=', 'g.cart=id==5?0:640;g.seed=')
 Path('game/browser.cpp').write_text(s)

@@ -21,4 +21,5 @@ loop=loop.replace('in.back|=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTO
 loop=loop.replace('if(b>5)in.run','if(b>9)menuKey=SDL_JoystickGetButton(joy,9);if(b>4)in.crouch=SDL_JoystickGetButton(joy,4);if(b>5)in.run')
 loop=loop.replace('while(running){','while(running){menuKey=false;')
 s+=loop+Path('ps417/tick.h').read_text()
+s=s.replace(',114*std::sin(t)}',',float(114*std::sin(t))}').replace(',24*std::sin(t)}',',float(24*std::sin(t))}').replace('std::abs(g.px-q.x)','std::fabs(g.px-q.x)')
 Path('game/console.cpp').write_text(s)

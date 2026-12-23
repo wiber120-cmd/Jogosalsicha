@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 import hashlib
 p=Path('web')
 html=Path('Salsicha_Web.html')
-html.write_text((p/'park.html').read_text().replace('NPC_ART',(p/'npc.b64').read_text()).replace('BOSS_ART',(p/'boss.b64').read_text()).replace('PARK_ART',(p/'sets.b64').read_text()).replace('COVERDATA',(p/'cover.b64').read_text()).replace('WASMDATA',Path('salsicha.js').read_text()))
+html.write_text((p/'stage15.html').read_text().replace('NPC_ART',(p/'npc.b64').read_text()).replace('BOSS_ART',(p/'boss.b64').read_text()).replace('PARK_ART',(p/'sets.b64').read_text()).replace('OBJ15',(p/'objects15.b64').read_text()).replace('SUN15',(p/'sun15.b64').read_text()).replace('TENT15',(p/'tent15.b64').read_text()).replace('MOON15',(p/'moon15.b64').read_text()).replace('FIN15',(p/'final15.b64').read_text()).replace('COVERDATA',(p/'cover.b64').read_text()).replace('WASMDATA',Path('salsicha.js').read_text()))
 print(hashlib.sha256(html.read_bytes()).hexdigest(),flush=True)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--enable-unsafe-swiftshader'])
@@ -61,8 +61,20 @@ with sync_playwright() as pw:
      page.wait_for_function('Module._stats(10)===1')
      page.screenshot(path='fair%d.jpg'%i)
     if i<20:assert stats()[7]==i
-    if not i:page.screenshot(path='level.jpg')
-    if i in (10,19,21,25,26):page.screenshot(path='scene%d.jpg'%i)
+    if not i:
+     page.screenshot(path='level.jpg')
+     page.keyboard.down('d')
+     page.wait_for_function('Module._stats(5)>175')
+     page.keyboard.down('Space')
+     page.wait_for_function('Module._stats(14)<515')
+     page.screenshot(path='leap.jpg')
+     page.keyboard.up('Space')
+     page.keyboard.up('d')
+     page.wait_for_function('Module._stats(14)>395')
+     page.wait_for_timeout(200)
+     before=stats()[5];page.wait_for_timeout(170);assert stats()[5]==before
+     print('stage jump and brake passed')
+    if i in (1,2,3,4,5,8,10,11,12,13,14,15,16,17,18,19):page.screenshot(path='scene%d.jpg'%i)
     page.keyboard.press('v')
     page.wait_for_function('Module._stats(0)===0')
    print('pass desktop')

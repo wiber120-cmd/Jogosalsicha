@@ -74,7 +74,7 @@ with sync_playwright() as pw:
      page.wait_for_timeout(200)
      before=stats()[5];page.wait_for_timeout(170);assert stats()[5]==before
      print('stage jump and brake passed')
-    if i in (1,2,3,4,5,8,10,11,12,13,14,15,16,17,18,19):page.screenshot(path='scene%d.jpg'%i)
+    if i in (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19):page.screenshot(path='scene%d.jpg'%i)
     page.keyboard.press('v')
     page.wait_for_function('Module._stats(0)===0')
    print('pass desktop')

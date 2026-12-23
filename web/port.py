@@ -272,4 +272,125 @@ sub('float x=p.x+(j-1)*80','float x=p.x+(j-1)*90')
 sub('if(g.level==1||g.level==5){line','if(g.level%10==1||g.level%10==5){line')
 sub('if(g.level==2||g.level==4){line','if(g.level%10==2||g.level%10==4){line')
 sub('g.level==8){ellipse(r,x,y,23','g.level%10==8){ellipse(r,x,y,23')
+# Edition 15. Textures come from the offline web bundle.
+def section(a,b,replacement):
+ global s
+ i=s.index(a);j=s.index(b,i+len(a));s=s[:i]+replacement+s[j:]
+sub('static SDL_Texture* levelTex[20]', 'static SDL_Texture* props[16]={};static SDL_Texture* scenery[20]={};static SDL_Texture* levelTex[20]')
+sub('id>=30)return 0;', 'id>=66)return 0;')
+sub('if(id<20){bossTex[id]', 'if(id>=46){scenery[id-46]=t;return 1;}if(id>=30){props[id-30]=t;return 1;}if(id<20){bossTex[id]')
+sub('int state=IDLE;', 'float flight=0,breath=0;int state=IDLE;')
+sub('a.phase+=.09f+.53f*a.weight;', '''a.breath+=.047f;if(a.breath>2*PI)a.breath-=2*PI;
+ a.flight+=(clampf(vertical/16.f,-1,1)-a.flight)*.18f;
+ a.phase+=(ground?.025f+speed*.044f:.045f);''')
+sub('a.squash*=.77f','a.squash*=.80f')
+section(' float phase=std::sin(a.phase);int split=', '\n}', ''' float cycle=std::sin(a.phase),contact=std::cos(a.phase);
+ float stride=a.weight*(1-a.air)*(1-.78f*a.low),floating=a.air;
+ int split=134,top=h*split/220,leg=h-top,half=w/2;
+ int bob=int(std::round(3.3f*stride*cycle*cycle+1.2f*std::sin(a.breath)*(1-stride)+2*floating));
+ int hip=feet-int(leg*(1-.45f*a.low-.125f*a.squash))-bob;
+ int dir=face==1?1:face==-1?-1:0;
+ for(int k=0;k<2;k++){
+ int j=face==1?1-k:k;float side=k?1.f:-1.f;
+ float angle=side*(cycle*stride*23+floating*(12-6*a.flight)+6*a.low);
+ float bend=std::fmax(0.f,-side*contact*dir)*stride*10+floating*(side*dir>0?9:4);
+ int length=int((feet-hip-bend)/std::fmax(.85f,std::cos(angle*PI/180)));
+ SDL_Rect cut={40*j,split,40,220-split},d={x-w/2+k*half,hip-2,half+1,length+2};
+ SDL_Point pivot={half/2,2};SDL_RenderCopyEx(r,tex[t],&cut,&d,angle,&pivot,flip);
+ }
+ int torso=int(top*(1-.12f*a.low-.045f*a.squash));
+ SDL_Rect src={0,0,80,split+4},dst={x-w/2,hip-torso,w,torso+4};
+ SDL_Point pivot={w/2,torso};float tilt=dir*(5*a.lean+12*a.low-4*a.flight*floating+cycle*stride);
+ SDL_RenderCopyEx(r,tex[t],&src,&dst,tilt,&pivot,flip);''')
+sub('float hx=0,hz=460','float follow=0;int impact=0;float hx=0,hz=460')
+sub('g.level=lev;g.extra=true;', 'g.level=lev;g.follow=0;g.impact=0;g.extra=true;')
+sub('g.vy=-7.f;', 'g.vy+=( -7.f-g.vy)*.46f;')
+sub('g.grounded?.38f:.24f','g.grounded?.32f:.22f')
+sub('static void update(State&g,const Input&i){', '''struct Trap {int kind,x,y;float rot;};
+static Trap trap(const State&g,int n){
+ int kind=(n+g.level*3+g.level/5)%4;
+ const int X[]={422,1350,2130,2890,3790,4710,5510,6970,7580,8240};
+ int x=X[n]+(n==0?0:((g.level*47+n*23)%121)-60);
+ float t=g.tick*.037f+n*2.7f;
+ if(kind==0)return {0,x+int(64*std::sin(t)),FLOOR-31,110*std::sin(t)};
+ if(kind==1)return {1,x+int(85*std::sin(t)),FLOOR-136+int(19*std::cos(2*t)),24*std::sin(t)};
+ if(kind==2)return {2,x,FLOOR-34-int(75*(1+std::cos(t))),float(g.tick*4%360)};
+ return {3,x,FLOOR-39,0};
+}
+static void traps(State&g){
+ if(g.impact)g.impact--;
+ for(int n=0;n<10;n++){
+ Trap q=trap(g,n);if(std::abs(g.px-q.x)>46)continue;
+ float top=g.py-(g.crouch?90:133);
+ if(g.py>q.y-24&&top<q.y+24&&!g.inv){damage(g);g.impact=20;}
+ }
+ float desired=clampf(g.px-394+g.vx*5,0,END-W+135);
+ g.follow=std::fabs(g.follow-desired)>550?desired:g.follow+(desired-g.follow)*.16f;
+}
+static void update(State&g,const Input&i){''')
+sub('animate(g.anim,std::fabs(g.vx),','traps(g);animate(g.anim,std::fabs(g.vx),')
+sub('static void enemyDraw(','''static void prop(SDL_Renderer*r,int id,int x,int y,int w,int h,double tilt=0,bool flip=false){
+ if(!props[id]||x+w/2<0||x-w/2>W)return;
+ SDL_Rect d={x-w/2,y-h/2,w,h};SDL_RenderCopyEx(r,props[id],nullptr,&d,tilt,nullptr,flip?SDL_FLIP_HORIZONTAL:SDL_FLIP_NONE);
+}
+static void obstacleDraw(SDL_Renderer*r,const State&g,int cam){
+ for(int n=0;n<10;n++){
+ Trap q=trap(g,n);int x=q.x-cam;if(x< -85||x>W+85)continue;
+ int ids[]={7,6,12,13};
+ if(q.kind==1){int pole=x-int(85*std::sin(g.tick*.037f+n*2.7f));
+ for(int k=-2;k<3;k++)line(r,pole+k,0,x+k,q.y,k==1?0xF6D19C:0x6A4333);}
+ shadow(r,x,FLOOR,32,6);
+ if(q.kind==3)softEllipse(r,x,q.y,58,59,0xFF721E,95);
+ prop(r,ids[q.kind],x,q.y,q.kind==3?76:65,q.kind==3?82:65,q.rot);
+ if(std::fabs(g.px-q.x)<235&&q.x>g.px-35&&g.py>=FLOOR-5){
+ const char* msg=q.kind==1?"AGACHE":q.kind==2&&q.y<FLOOR-135?"PASSE":"PULE";
+ panel(r,x-51,q.y-83,102,32);center(r,x,q.y-77,msg,2,0xFFDF90);}
+ }}
+static void enemyDraw(''')
+section(' if(type==0){ellipse(r,x,y-23','\n}', ''' float t=g.tick*.126f+n,pace=e.mode==CHASE?1.5f:1.f;
+ int bounce=int(std::fabs(std::sin(t*pace))*(type==0?16:5));
+ int h=(type==3?111:type==1?99:84)-(e.mode==WINDUP?12:0);
+ int w=type==3?88:type==2?105:91;
+ prop(r,type,x,y-bounce-h/2,w,h,e.mode==WINDUP?-e.dir*12:std::sin(t)*4,e.dir>0);
+ if(e.mode==WINDUP||e.mode==STRIKE)tri(r,x-8,y-h-35,x+8,y-h-35,x,y-h-21,0xFFCB54);''')
+section(' int cam=clampi(int(g.px)-390',' for(int j=0;j<40;j++){',''' int cam=int(g.follow+.5f);unsigned c=colors[g.level];
+ SDL_Rect panorama={-cam/36,0,W+240,720};
+ SDL_RenderCopyEx(r,scenery[g.level]?scenery[g.level]:levelTex[g.level],nullptr,&panorama,0,nullptr,SDL_FLIP_NONE);
+ alphaBox(r,0,0,W,FLOOR,0x271039,g.level<5?17:33);
+ int deck=g.level<5?8:g.level<10?9:g.level<15?10:11;
+ for(int i=0;i<8;i++){int x=i*218-cam%218;prop(r,deck,x,FLOOR+60,244,130);}
+ for(int n=0;n<5;n++){int x=n*374-(cam/2)%374+28,y=60+int(30*std::sin(g.tick*.021f+n));
+ line(r,x,0,x,y,0x4B3248);prop(r,15,x,y+30,54,78,std::sin(n+g.tick*.012f)*6);}
+ ''')
+section(' for(int n=0;n<9;n++){int x=n*195-', ' for(int n=0;n<PC;n++){Platform p=platforms[n];if(p.x+p.w>=cam','')
+sub('platformDraw(r,x,y,p.w,c);','prop(r,deck,x+p.w/2,y+22,p.w+14,55);')
+section(' for(int n=0;n<3;n++){int x=1060+n*2460+g.level*9-cam;', ' for(int n=0;n<3;n++){int x=puzzleX(n)-cam;', ''' for(int n=0;n<3;n++){int x=1060+n*2460+g.level*9-cam;prop(r,14,x,FLOOR-25,78,60);}
+ obstacleDraw(r,g,cam);
+ for(int n=0;n<SC;n++)if(!g.stageTaken[n]&&coinX[n]>cam-30&&coinX[n]<cam+W+30){
+ int x=coinX[n]-cam,y=coinY[n]-int(std::sin(g.tick*.06f+n)*5);
+ softEllipse(r,x,y,25,25,0xFFBC33,66);prop(r,5,x,y,38,38,std::sin(g.tick*.05f+n)*9);}
+ ''')
+sub('int x=int(g.px)-cam;shadow(r,x,FLOOR,24,6);','int x=int(g.px)-cam;shadow(r,x,g.grounded?int(g.py):FLOOR,26,6);if(g.impact)alphaBox(r,0,0,W,H,0xD42C35,g.impact*3);')
+# Each leg needs a full shoe in profile. Keep the original image intact at rest.
+sub('int split=134,top=h*split','int split=t==1?144:134,top=h*split')
+sub('for(int k=0;k<2;k++){\n int j=face==1?1-k:k;', '''for(int k=0;k<2;k++){
+ if(t==1&&!k&&stride+.9f*floating<.045f)continue;
+ int j=face==1?1-k:k;''')
+sub('SDL_Point pivot={half/2,2};SDL_RenderCopyEx', '''if(t==1){
+ cut={0,split,80,220-split};d.x=x-w/2;d.w=w;
+ if(!k){d.x-=int(4*stride)*dir;d.y-=2;d.h-=1;}
+ }
+ SDL_Point pivot={d.w/2,2};SDL_RenderCopyEx''')
+sub('FLOOR-136+int(19*std::cos(2*t))','FLOOR-141+int(9*std::cos(2*t))')
+sub('q.y<FLOOR-135','q.y<FLOOR-164')
+sub('alphaBox(r,0,0,W,FLOOR,0x271039,g.level<5?17:33);','''alphaBox(r,0,0,W,FLOOR,0x271039,g.level<5?14:28);
+ if(g.level>=5&&g.level<10){
+  alphaBox(r,0,0,W,FLOOR,c,36);
+  for(int j=0;j<4;j++){
+   int x=280+j*448-(cam/3)%448,y=189+int(34*std::sin(g.tick*.023f+j));
+   for(int a=-1;a<=1;a++)line(r,x+a,0,x+a,y,0xA47840);
+   prop(r,15,x,y,52,71,std::sin(j+g.tick*.022f)*9);}
+ }''')
+sub('int deck=g.level<5?8:g.level<10?9:g.level<15?10:11;', 'int deck=g.level<5?8:g.level<10?9:g.level<15?(g.level==11||g.level==14?10:11):g.level==16?8:11;')
+sub('LUZES %d/3   MOEDAS %d/40','LUZES %d/3   ESTRELAS %d/40')
 Path('game/browser.cpp').write_text(s)

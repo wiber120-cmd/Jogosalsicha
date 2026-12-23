@@ -9,13 +9,15 @@ jobs:
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 16
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Ferramentas
         run: |
-          sudo apt-get update -qq
+          sudo apt-get -o Acquire::Retries=1 -o Acquire::https::Timeout=12 update -qq
           sudo apt-get install -y -qq clang lld libsdl2-dev
           python3 -m pip install playwright pillow
       - name: Preparar graficos e codigo

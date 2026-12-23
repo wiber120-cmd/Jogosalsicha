@@ -17,8 +17,7 @@ jobs:
           persist-credentials: false
       - name: Ferramentas
         run: |
-          sudo apt-get -o Acquire::Retries=1 -o Acquire::https::Timeout=12 update -qq
-          sudo apt-get install -y -qq clang lld libsdl2-dev
+          sudo apt-get install -y -qq clang lld libsdl2-dev || (sudo apt-get update -qq && sudo apt-get install -y -qq clang lld libsdl2-dev)
           python3 -m pip install playwright pillow
       - name: Preparar graficos e codigo
         run: |
@@ -49,8 +48,8 @@ jobs:
           cp "$GITHUB_WORKSPACE"/game/v0*.h SDL2/
           cp "$GITHUB_WORKSPACE/icon0.png" sce_sys/icon0.png
           mkdir -p assets/circo
-          cp "$GITHUB_WORKSPACE/assets/circo/arte.bin" assets/circo/
-          make TITLE="Salsicha - O Reino Magico do Circo" TITLE_ID=SALS00001 CONTENT_ID=IV0000-SALS00001_00-SALSICHACIRCO001 VERSION=1.17 EXTRAFLAGS="-O3 -std=c++17 -fno-math-errno" OBJS=SDL2/x64/Debug/main.o ASSETS="assets/circo/arte.bin"
+          cp "$GITHUB_WORKSPACE/assets/circo/arte.bin" arte.bin
+          make TITLE="Salsicha - O Reino Magico do Circo" TITLE_ID=SALS00001 CONTENT_ID=IV0000-SALS00001_00-SALSICHACIRCO001 VERSION=1.17 EXTRAFLAGS="-O3 -std=c++17 -fno-math-errno" OBJS=SDL2/x64/Debug/main.o ASSETS="arte.bin"
           grep -q 'arte.bin' pkg.gp4
           test -s eboot.bin
           mkdir -p "$GITHUB_WORKSPACE/output"

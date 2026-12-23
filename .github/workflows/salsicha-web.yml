@@ -1,0 +1,23 @@
+name: Salsicha Web
+on:
+  push:
+    branches: [web-salsicha-v012]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Gerar adaptacao
+        run: python3 web/port.py
+      - name: WebAssembly SDL2
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src emscripten/emsdk:3.1.64 em++ game/browser.cpp -O3 -std=c++17 -sUSE_SDL=2 -sSINGLE_FILE=1 -sINITIAL_MEMORY=100663296 -sSTACK_SIZE=4194304 -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=web -sEXIT_RUNTIME=0 -o salsicha.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Salsicha-Web
+          path: salsicha.js
